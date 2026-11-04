@@ -401,7 +401,7 @@ stopifnot(
 # ------------------------------------------------------------
 
 application_label <- function(x) {
-  
+
   dplyr::case_when(
     x == "S"  ~ "Soil",
     x == "F"  ~ "Foliar",
@@ -511,41 +511,114 @@ treatment_level_performance <- data.frame(
 # ------------------------------------------------------------
 
 ui <- fluidPage(
-  
-  titlePanel(
-    "Cowpea Zn-Fe Decision Support Framework"
+
+  tags$head(
+    tags$link(rel = "stylesheet", type = "text/css", href = "style.css"),
+    tags$script(HTML("
+      Shiny.addCustomMessageHandler('cowpea_active_navigation', function(message) {
+        var buttons = document.querySelectorAll('.cowpea-top-links .cowpea-nav-link');
+
+        buttons.forEach(function(button) {
+          var isActive = button.id === message.active_id;
+          button.classList.toggle('active', isActive);
+
+          if (isActive) {
+            button.setAttribute('aria-current', 'page');
+          } else {
+            button.removeAttribute('aria-current');
+          }
+        });
+      });
+    "))
   ),
-  
+
+  # ==========================================================
+  # TOP NAVIGATION — COWPEA Zn-Fe DSS
+  # ==========================================================
+
+  div(
+    class = "cowpea-top-navigation",
+
+    div(
+      class = "cowpea-top-brand",
+      icon("leaf"),
+      span("Cowpea Zn–Fe DSS")
+    ),
+
+    div(
+      class = "cowpea-top-links",
+      actionLink("nav_home", label = tagList(icon("home"), " Home"), class = "cowpea-nav-link"),
+      actionLink("nav_pareto", label = tagList(icon("bar-chart"), " Pareto analysis"), class = "cowpea-nav-link"),
+      actionLink("nav_economic", label = tagList(icon("dollar-sign"), " Economic robustness"), class = "cowpea-nav-link"),
+      actionLink("nav_reliability", label = tagList(icon("shield"), " Model reliability"), class = "cowpea-nav-link"),
+      actionLink("nav_about", label = tagList(icon("info-circle"), " About"), class = "cowpea-nav-link")
+    )
+  ),
+
+
+  div(
+    class = "cowpea-hero",
+
+    div(
+      class = "cowpea-hero-badges",
+      div(
+        class = "cowpea-element-badge cowpea-element-zn",
+        span(class = "cowpea-element-symbol", "Zn"),
+        span(class = "cowpea-element-name", "Zinc")
+      ),
+      div(
+        class = "cowpea-element-badge cowpea-element-fe",
+        span(class = "cowpea-element-symbol", "Fe"),
+        span(class = "cowpea-element-name", "Iron")
+      )
+    ),
+
+    div(
+      class = "cowpea-hero-content",
+
+      div(
+        class = "cowpea-hero-kicker",
+        "AGRONOMIC BIOFORTIFICATION | DECISION SUPPORT"
+      ),
+
+      h1("Cowpea Zn-Fe Decision Support Framework"),
+
+      p(
+        "Evidence-based recommendations for iron and zinc biofortification of cowpea"
+      )
+    )
+  ),
+
   sidebarLayout(
-    
+
     sidebarPanel(
-      
+
       h4("Decision settings"),
-      
+
       selectInput(
         inputId = "objective",
         label = "Decision objective",
         choices = objective_labels,
         selected = "balanced"
       ),
-      
+
       selectInput(
         inputId = "scenario",
         label = "Economic scenario",
         choices = scenario_labels,
         selected = "Baseline"
       ),
-      
+
       actionButton(
         inputId = "generate",
-        label = "Generate recommendation",
+        label = tagList(icon("magic"), " Generate recommendation"),
         class = "btn-primary",
         width = "100%"
       ),
-      
+
       br(),
       br(),
-      
+
       helpText(
         paste(
           "Recommendations are restricted to the 48 experimentally tested",
@@ -553,49 +626,292 @@ ui <- fluidPage(
         )
       )
     ),
-    
+
     mainPanel(
-      
+
       h3(
         "Multi-objective agronomic biofortification decision support"
       ),
-      
+
       p(
         paste(
           "Select a decision objective and economic scenario, then generate",
           "a recommendation within the experimentally represented management domain."
         )
       ),
-      
+
       tabsetPanel(
-        
+
         id = "main_tabs",
-        
+
+
+
+        # ======================================================
+        # ======================================================
+        # TAB 0 — HOME
+        # ======================================================
+
+        tabPanel(
+          title = "Home",
+
+          div(
+            class = "home-intro",
+
+            div(
+              class = "home-kicker",
+              "SCIENTIFIC RESEARCH AND DECISION SUPPORT"
+            ),
+
+            h2("Agronomic biofortification of cowpea with iron and zinc"),
+
+            p(
+              paste(
+                "An evidence-based decision support framework for exploring",
+                "the relationships between grain productivity, nutritional",
+                "quality and economic profitability in cowpea."
+              )
+            )
+          ),
+
+          div(
+            class = "home-section",
+
+            h3("Research framework"),
+
+            p(
+              paste(
+                "The framework integrates experimental evidence,",
+                "machine learning predictions and multi-objective",
+                "optimization to support the comparison of agronomic",
+                "biofortification strategies."
+              )
+            ),
+
+            fluidRow(
+
+              column(
+                3,
+                div(
+                  class = "home-metric-card",
+                  div(class = "home-metric-value", icon("flask"), " 48"),
+                  div(class = "home-metric-label",
+                      "Experimental management combinations")
+                )
+              ),
+
+              column(
+                3,
+                div(
+                  class = "home-metric-card",
+                  div(class = "home-metric-value", icon("clone"), " 4"),
+                  div(class = "home-metric-label",
+                      "Experimental replicates")
+                )
+              ),
+
+              column(
+                3,
+                div(
+                  class = "home-metric-card",
+                  div(class = "home-metric-value", icon("leaf"), " 3"),
+                  div(class = "home-metric-label",
+                      "Application modes")
+                )
+              ),
+
+              column(
+                3,
+                div(
+                  class = "home-metric-card",
+                  div(class = "home-metric-value", icon("bar-chart"), " 4"),
+                  div(class = "home-metric-label",
+                      "Decision dimensions")
+                )
+              )
+            )
+          ),
+
+          div(
+            class = "home-section",
+
+            h3("Scientific objectives"),
+
+            fluidRow(
+
+              column(
+                6,
+                div(
+                  class = "home-objective-card",
+                  h4(icon("leaf"), " Grain productivity"),
+                  p("Predicted grain yield (kg ha⁻¹).")
+                )
+              ),
+
+              column(
+                6,
+                div(
+                  class = "home-objective-card",
+                  h4(icon("tint"), " Nutritional quality — Zinc"),
+                  p("Predicted grain Zn concentration (mg kg⁻¹).")
+                )
+              ),
+
+              column(
+                6,
+                div(
+                  class = "home-objective-card",
+                  h4(icon("flask"), " Nutritional quality — Iron"),
+                  p("Predicted grain Fe concentration (mg kg⁻¹).")
+                )
+              ),
+
+              column(
+                6,
+                div(
+                  class = "home-objective-card",
+                  h4(icon("line-chart"), " Economic profitability"),
+                  p("Estimated net profit (US$ ha⁻¹).")
+                )
+              )
+            )
+          ),
+
+          div(
+            class = "home-section",
+
+            h3("Analytical and decision-support methods"),
+
+            div(
+              class = "home-methods-grid",
+
+              div(
+                class = "home-method-card",
+                h4("Machine learning"),
+                p(
+                  paste(
+                    "Artificial Neural Networks (ANN) and Random Forest",
+                    "models support prediction of agronomic and nutritional responses."
+                  )
+                )
+              ),
+
+              div(
+                class = "home-method-card",
+                h4("Multi-objective optimization"),
+                p(
+                  paste(
+                    "Pareto analysis explores trade-offs among grain yield,",
+                    "grain Zn, grain Fe and net profit."
+                  )
+                )
+              ),
+
+              div(
+                class = "home-method-card",
+                h4("Economic assessment"),
+                p(
+                  paste(
+                    "Unfavorable, baseline and favorable economic scenarios",
+                    "allow comparison of estimated treatment profitability."
+                  )
+                )
+              ),
+
+              div(
+                class = "home-method-card",
+                h4("Decision reliability"),
+                p(
+                  paste(
+                    "Recommendations are checked against the experimentally",
+                    "represented management domain."
+                  )
+                )
+              )
+            )
+          ),
+
+          div(
+            class = "home-scope",
+
+            h3("Experimental scope"),
+
+            p(
+              strong("Field location: "),
+              "Namacurra, Mozambique"
+            ),
+
+            p(
+              strong("Cowpea genotype: "),
+              "IT-16"
+            ),
+
+            p(
+              strong("Experimental domain: "),
+              "One location, one growing season and one genotype."
+            ),
+
+            p(
+              paste(
+                "The framework supports internal exploration of the",
+                "experimentally represented treatments. Its predictions",
+                "should not be interpreted as externally validated",
+                "recommendations for other environments or genotypes."
+              )
+            )
+          ),
+
+          div(
+            class = "home-authorship",
+
+            h3("Research and institutional affiliation"),
+
+            p(
+              strong("Developed by: "),
+              "Tancredo José Carlos"
+            ),
+
+            p(
+              strong("Professional affiliation: "),
+              "Universidade Licungo (UL), Mozambique"
+            ),
+
+            p(
+              strong("Doctoral research affiliation: "),
+              "Sokoine University of Agriculture (SUA), Tanzania"
+            ),
+
+            p(
+              class = "home-footer-note",
+              "Cowpea Zn–Fe Decision Support Framework | Prototype V1.5"
+            )
+          )
+        ),
+
         # ======================================================
         # TAB 1 — RECOMMENDATION
         # ======================================================
-        
+
         tabPanel(
           title = "Recommendation",
-          
+
           br(),
-          
+
           uiOutput(
             "recommendation_output"
           )
         ),
-        
+
         # ======================================================
         # TAB 2 — PARETO ANALYSIS
         # ======================================================
-        
+
         tabPanel(
           title = "Pareto analysis",
-          
+
           br(),
-          
+
           h4("Four-objective Pareto decision map"),
-          
+
           p(
             paste(
               "The plot is a two-dimensional projection of the",
@@ -604,24 +920,24 @@ ui <- fluidPage(
               "is determined in the complete four-objective space."
             )
           ),
-          
+
           wellPanel(
             fluidRow(
-              
+
               column(
                 width = 4,
                 strong("Experimental alternatives"),
                 tags$br(),
                 "48 tested combinations"
               ),
-              
+
               column(
                 width = 4,
                 strong("Pareto-efficient alternatives"),
                 tags$br(),
-                "18 non-dominated combinations"
+                textOutput("pareto_count", inline = TRUE)
               ),
-              
+
               column(
                 width = 4,
                 strong("Current recommendation"),
@@ -633,48 +949,67 @@ ui <- fluidPage(
               )
             )
           ),
-          
+
           plotOutput(
             "pareto_plot",
-            height = "620px"
+            height = "700px"
           )
         ),
-        
+
         # ======================================================
         # TAB 3 — ECONOMIC ROBUSTNESS
         # ======================================================
-        
+
         tabPanel(
           title = "Economic robustness",
-          
+
           br(),
-          
+
           h4("Economic robustness across scenarios"),
-          
+
+          wellPanel(
+            h4("Strategic treatment selection"),
+            p(
+              paste(
+                "Five treatments were selected to represent distinct decision-making priorities:",
+                "maximum predicted grain yield and baseline net profit;",
+                "maximum grain Zn concentration;",
+                "maximum grain Fe concentration;",
+                "the balanced four-objective recommendation;",
+                "and maximum net profit under unfavorable economic conditions.",
+                "All five treatments were Pareto-efficient across the three economic scenarios."
+              )
+            )
+          ),
+
+
           p(
             paste(
               "Net profit is compared across unfavorable, baseline",
               "and favorable economic scenarios for selected strategic treatments."
             )
           ),
-          
+
           plotOutput(
             "economic_plot",
             height = "560px"
           )
         ),
-        
+
         # ======================================================
         # TAB 4 — MODEL RELIABILITY
         # ======================================================
-        
+
         tabPanel(
           title = "Model reliability",
-          
+        # ======================================================
+
+
+
           br(),
-          
+
           h3("Predictive performance and decision reliability"),
-          
+
           p(
             paste(
               "Model reliability is summarized at two complementary levels.",
@@ -684,21 +1019,19 @@ ui <- fluidPage(
               "across the 48 experimentally represented management combinations."
             )
           ),
-          
+
           hr(),
-          
+
           h4("Plot-level grouped out-of-fold performance"),
-          
-          tableOutput(
-            "plot_level_table"
-          ),
-          
+
+          div(class = "model-reliability-table", tableOutput("plot_level_table")),
+
           br(),
-          
+
           wellPanel(
-            
+
             strong("Interpretation"),
-            
+
             p(
               paste(
                 "The ANN showed excellent plot-level predictive performance for grain yield.",
@@ -708,21 +1041,19 @@ ui <- fluidPage(
               )
             )
           ),
-          
+
           hr(),
-          
+
           h4("Treatment-level recovery"),
-          
-          tableOutput(
-            "treatment_level_table"
-          ),
-          
+
+          div(class = "model-reliability-table", tableOutput("treatment_level_table")),
+
           br(),
-          
+
           wellPanel(
-            
+
             strong("Interpretation"),
-            
+
             p(
               paste(
                 "After grouped out-of-fold predictions were aggregated at treatment level,",
@@ -732,19 +1063,19 @@ ui <- fluidPage(
               )
             )
           ),
-          
+
           hr(),
-          
+
           h4("Reliability statement"),
-          
+
           wellPanel(
-            
+
             p(
               strong(
                 "IMPORTANT — treatment-level recovery is not independent or external validation."
               )
             ),
-            
+
             p(
               paste(
                 "The framework was developed from one location, one growing season",
@@ -753,12 +1084,184 @@ ui <- fluidPage(
                 "generalizability to other environments, soils, seasons or genotypes."
               )
             ),
-            
+
             p(
               paste(
                 "External multi-environment and multi-genotype validation is required",
                 "before broader agronomic deployment."
               )
+            )
+          )
+        ),
+
+        # TAB 5 — ABOUT
+        # ======================================================
+
+        tabPanel(
+          title = "About",
+
+          div(
+            class = "home-intro",
+            div(
+              class = "home-kicker",
+              "ABOUT THE RESEARCH FRAMEWORK"
+            ),
+            h2("About the Cowpea Zn–Fe Decision Support Framework"),
+            p(
+              paste(
+                "An experimental decision-support framework integrating",
+                "agronomic biofortification, machine learning and",
+                "multi-objective economic analysis for cowpea."
+              )
+            )
+          ),
+
+          div(
+            class = "home-section",
+            h3("Scientific and experimental foundation"),
+
+            div(
+              class = "home-objective-card",
+              h4("Field experiment — Namacurra, Mozambique"),
+              p(
+                paste(
+                  "The framework is based on field experimental evidence",
+                  "from cowpea cultivar IT-16, covering 48 Zn × Fe ×",
+                  "application-mode combinations with four replicates."
+                )
+              )
+            ),
+
+            div(
+              class = "home-objective-card",
+              h4("Experimental scope"),
+              p(
+                paste(
+                  "The dataset represents one location, one growing",
+                  "season and one cowpea genotype."
+                )
+              )
+            )
+          ),
+
+          div(
+            class = "home-section",
+            h3("Analytical framework"),
+
+            fluidRow(
+              column(
+                6,
+                div(
+                  class = "home-objective-card",
+                  h4("Machine learning"),
+                  p(
+                    paste(
+                      "Artificial Neural Networks (ANN) and Random Forest",
+                      "models support prediction and comparison of",
+                      "agronomic and nutritional responses."
+                    )
+                  )
+                )
+              ),
+
+              column(
+                6,
+                div(
+                  class = "home-objective-card",
+                  h4("Multi-objective decision support"),
+                  p(
+                    paste(
+                      "Pareto analysis and economic scenario assessment",
+                      "support exploration of trade-offs among",
+                      "management alternatives."
+                    )
+                  )
+                )
+              )
+            )
+          ),
+
+          div(
+            class = "home-section",
+            h3("Decision objectives"),
+
+            fluidRow(
+              column(
+                6,
+                div(
+                  class = "home-objective-card",
+                  h4("Grain yield"),
+                  p("Grain productivity (kg ha⁻¹).")
+                )
+              ),
+              column(
+                6,
+                div(
+                  class = "home-objective-card",
+                  h4("Grain zinc"),
+                  p("Grain Zn concentration (mg kg⁻¹).")
+                )
+              ),
+              column(
+                6,
+                div(
+                  class = "home-objective-card",
+                  h4("Grain iron"),
+                  p("Grain Fe concentration (mg kg⁻¹).")
+                )
+              ),
+              column(
+                6,
+                div(
+                  class = "home-objective-card",
+                  h4("Net profit"),
+                  p("Estimated net profit (US$ ha⁻¹).")
+                )
+              )
+            )
+          ),
+
+          div(
+            class = "home-scope",
+            h3("Scientific limitations"),
+
+            p(
+              paste(
+                "Recommendations are restricted to the 48 experimentally",
+                "represented management combinations. The framework",
+                "has not undergone independent external validation."
+              )
+            ),
+
+            p(
+              strong(
+                "Independent multi-environment and multi-genotype validation is required before broader agronomic deployment."
+              )
+            )
+          ),
+
+          div(
+            class = "home-authorship",
+            h3("Research attribution"),
+
+            p(
+              strong("Developed by: "),
+              "Tancredo José Carlos"
+            ),
+
+            p(
+              strong("Professional affiliation: "),
+              "Universidade Licungo (UL), Mozambique"
+            ),
+
+            p(
+              strong("Doctoral research affiliation: "),
+              "Sokoine University of Agriculture (SUA), Tanzania"
+            ),
+
+            p(
+              class = "home-footer-note",
+              "Cowpea Zn–Fe Decision Support Framework | Prototype V1.5"
             )
           )
         )
@@ -772,11 +1275,66 @@ ui <- fluidPage(
 # ------------------------------------------------------------
 
 server <- function(input, output, session) {
-  
   # ----------------------------------------------------------
+  # 5.0 TOP NAVIGATION
+  # ----------------------------------------------------------
+
+  observeEvent(input$main_tabs, {
+    nav_ids <- c(
+      "nav_home",
+      "nav_pareto",
+      "nav_economic",
+      "nav_reliability",
+      "nav_about"
+    )
+
+    tab_names <- c(
+      "Home",
+      "Pareto analysis",
+      "Economic robustness",
+      "Model reliability",
+      "About"
+    )
+
+    active_id <- nav_ids[match(input$main_tabs, tab_names)]
+
+    session$sendCustomMessage(
+      "cowpea_active_navigation",
+      list(active_id = if (is.na(active_id)) "" else active_id)
+    )
+  }, ignoreInit = FALSE)
+  observeEvent(input$nav_home, {
+    updateTabsetPanel(session, "main_tabs", selected = "Home")
+  })
+
+  observeEvent(input$nav_pareto, {
+    updateTabsetPanel(session, "main_tabs", selected = "Pareto analysis")
+  })
+
+  observeEvent(input$nav_economic, {
+    updateTabsetPanel(session, "main_tabs", selected = "Economic robustness")
+  })
+
+  observeEvent(input$nav_reliability, {
+    updateTabsetPanel(session, "main_tabs", selected = "Model reliability")
+  })
+
+  observeEvent(input$nav_about, {
+    updateTabsetPanel(session, "main_tabs", selected = "About")
+  })
+
+
+  # ----------------------------------------------------------
+  observeEvent(input$generate, {
+    updateTabsetPanel(
+      session,
+      "main_tabs",
+      selected = "Recommendation"
+    )
+  })
   # 5.1 GENERATE RECOMMENDATION
   # ----------------------------------------------------------
-  
+
   recommendation <- eventReactive(
     input$generate,
     {
@@ -787,25 +1345,25 @@ server <- function(input, output, session) {
     },
     ignoreInit = TRUE
   )
-  
+
   # ----------------------------------------------------------
   # 5.2 RECOMMENDATION PANEL
   # ----------------------------------------------------------
-  
+
   output$recommendation_output <- renderUI({
-    
+
     req(recommendation())
-    
+
     rec <- recommendation()
-    
+
     mode_name <- application_label(
       rec$Application_Mode
     )
-    
+
     tagList(
-      
+
       h3("Recommended management"),
-      
+
       p(
         strong("Decision objective: "),
         rec$Objective,
@@ -813,26 +1371,30 @@ server <- function(input, output, session) {
         strong("Economic scenario: "),
         rec$Scenario
       ),
-      
+
       # ------------------------------------------------------
       # 1. MANAGEMENT
       # ------------------------------------------------------
-      
+
       wellPanel(
-        
+
         h4("1. Management"),
-        
+
         fluidRow(
-          
+
           column(
             width = 4,
-            
-            p(
-              strong("Zn rate"),
-              tags$br(),
-              
+
+            div(
+              class = "indicator-card",
+
+              div(
+                class = "indicator-label",
+                "Zn rate"
+              ),
+
               tags$span(
-                style = "font-size: 22px;",
+                class = "indicator-value",
                 paste0(
                   round(rec$Zn_kg_ha, 1),
                   " kg ha⁻¹"
@@ -840,16 +1402,20 @@ server <- function(input, output, session) {
               )
             )
           ),
-          
+
           column(
             width = 4,
-            
-            p(
-              strong("Fe rate"),
-              tags$br(),
-              
+
+            div(
+              class = "indicator-card",
+
+              div(
+                class = "indicator-label",
+                "Fe rate"
+              ),
+
               tags$span(
-                style = "font-size: 22px;",
+                class = "indicator-value",
                 paste0(
                   round(rec$Fe_kg_ha, 1),
                   " kg ha⁻¹"
@@ -857,42 +1423,50 @@ server <- function(input, output, session) {
               )
             )
           ),
-          
+
           column(
             width = 4,
-            
-            p(
-              strong("Application mode"),
-              tags$br(),
-              
+
+            div(
+              class = "indicator-card",
+
+              div(
+                class = "indicator-label",
+                "Application mode"
+              ),
+
               tags$span(
-                style = "font-size: 22px;",
+                class = "indicator-value",
                 mode_name
               )
             )
           )
         )
       ),
-      
+
       # ------------------------------------------------------
       # 2. PREDICTED OUTCOMES
       # ------------------------------------------------------
-      
+
       wellPanel(
-        
+
         h4("2. Predicted outcomes"),
-        
+
         fluidRow(
-          
+
           column(
             width = 4,
-            
-            p(
-              strong("Grain yield"),
-              tags$br(),
-              
+
+            div(
+              class = "indicator-card",
+
+              div(
+                class = "indicator-label",
+                "Predicted grain yield"
+              ),
+
               tags$span(
-                style = "font-size: 22px;",
+                class = "indicator-value",
                 paste0(
                   round(rec$Predicted_Yield_kg_ha, 1),
                   " kg ha⁻¹"
@@ -900,16 +1474,20 @@ server <- function(input, output, session) {
               )
             )
           ),
-          
+
           column(
             width = 4,
-            
-            p(
-              strong("Grain Zn"),
-              tags$br(),
-              
+
+            div(
+              class = "indicator-card",
+
+              div(
+                class = "indicator-label",
+                "Grain Zn concentration"
+              ),
+
               tags$span(
-                style = "font-size: 22px;",
+                class = "indicator-value",
                 paste0(
                   round(rec$Predicted_Grain_Zn_mg_kg, 2),
                   " mg kg⁻¹"
@@ -917,16 +1495,20 @@ server <- function(input, output, session) {
               )
             )
           ),
-          
+
           column(
             width = 4,
-            
-            p(
-              strong("Grain Fe"),
-              tags$br(),
-              
+
+            div(
+              class = "indicator-card",
+
+              div(
+                class = "indicator-label",
+                "Grain Fe concentration"
+              ),
+
               tags$span(
-                style = "font-size: 22px;",
+                class = "indicator-value",
                 paste0(
                   round(rec$Predicted_Grain_Fe_mg_kg, 2),
                   " mg kg⁻¹"
@@ -936,26 +1518,30 @@ server <- function(input, output, session) {
           )
         )
       ),
-      
+
       # ------------------------------------------------------
       # 3. ECONOMIC OUTCOME
       # ------------------------------------------------------
-      
+
       wellPanel(
-        
+
         h4("3. Economic outcome"),
-        
+
         fluidRow(
-          
+
           column(
             width = 6,
-            
-            p(
-              strong("Net profit"),
-              tags$br(),
-              
+
+            div(
+              class = "indicator-card",
+
+              div(
+                class = "indicator-label",
+                "Net profit"
+              ),
+
               tags$span(
-                style = "font-size: 24px;",
+                class = "indicator-value",
                 paste0(
                   "US$ ",
                   round(rec$Net_Profit_USD_ha, 2),
@@ -964,14 +1550,14 @@ server <- function(input, output, session) {
               )
             )
           ),
-          
+
           column(
             width = 6,
-            
+
             p(
               strong("Economic scenario"),
               tags$br(),
-              
+
               tags$span(
                 style = "font-size: 22px;",
                 rec$Scenario
@@ -980,38 +1566,42 @@ server <- function(input, output, session) {
           )
         )
       ),
-      
+
       # ------------------------------------------------------
       # 4. EXPERIMENTAL EVIDENCE
       # ------------------------------------------------------
-      
+
       wellPanel(
-        
+
         h4("4. Experimental evidence"),
-        
+
         p(
           paste(
             "Observed treatment means and empirical 95% confidence intervals",
             "from the four experimental replicates are shown below."
           )
         ),
-        
+
         fluidRow(
-          
+
           column(
             width = 4,
-            
-            p(
-              strong("Observed mean yield"),
-              tags$br(),
-              
+
+            div(
+              class = "indicator-card",
+
+              div(
+                class = "indicator-label",
+                "Observed mean yield"
+              ),
+
               paste0(
                 round(rec$Observed_Yield_Mean, 1),
                 " kg ha⁻¹"
               ),
-              
+
               tags$br(),
-              
+
               tags$small(
                 paste0(
                   "95% CI: ",
@@ -1022,21 +1612,25 @@ server <- function(input, output, session) {
               )
             )
           ),
-          
+
           column(
             width = 4,
-            
-            p(
-              strong("Observed mean grain Zn"),
-              tags$br(),
-              
+
+            div(
+              class = "indicator-card",
+
+              div(
+                class = "indicator-label",
+                "Observed mean grain Zn"
+              ),
+
               paste0(
                 round(rec$Observed_Zn_Mean, 2),
                 " mg kg⁻¹"
               ),
-              
+
               tags$br(),
-              
+
               tags$small(
                 paste0(
                   "95% CI: ",
@@ -1047,21 +1641,25 @@ server <- function(input, output, session) {
               )
             )
           ),
-          
+
           column(
             width = 4,
-            
-            p(
-              strong("Observed mean grain Fe"),
-              tags$br(),
-              
+
+            div(
+              class = "indicator-card",
+
+              div(
+                class = "indicator-label",
+                "Observed mean grain Fe"
+              ),
+
               paste0(
                 round(rec$Observed_Fe_Mean, 2),
                 " mg kg⁻¹"
               ),
-              
+
               tags$br(),
-              
+
               tags$small(
                 paste0(
                   "95% CI: ",
@@ -1073,44 +1671,50 @@ server <- function(input, output, session) {
             )
           )
         ),
-        
+
         p(
           strong("Experimental replicates: "),
           rec$Experimental_n
         )
       ),
-      
+
       # ------------------------------------------------------
       # 5. DECISION RELIABILITY
       # ------------------------------------------------------
-      
+
       wellPanel(
-        
+
         h4("5. Decision reliability"),
-        
-        p(
+
+        div(
+          class = if (isTRUE(rec$Within_Experimental_Domain)) {
+            "reliability-card reliability-supported"
+          } else {
+            "reliability-card reliability-outside"
+          },
+
           strong(
             if (isTRUE(rec$Within_Experimental_Domain)) {
-              
+
               "SUPPORTED — experimentally represented treatment"
-              
+
             } else {
-              
+
               "OUTSIDE EXPERIMENTAL DOMAIN"
             }
           )
         ),
-        
+
         p(
           rec$Reliability_Message
         ),
-        
+
         hr(),
-        
+
         p(
           strong("Important limitation"),
           tags$br(),
-          
+
           paste(
             "This prototype is an internal decision-support tool based on one",
             "location, one growing season and one cowpea genotype.",
@@ -1122,17 +1726,24 @@ server <- function(input, output, session) {
       )
     )
   })
-  
+
   # ----------------------------------------------------------
   # 5.3 PARETO DECISION MAP
   # ----------------------------------------------------------
-  
-  output$pareto_selected_summary <- renderText({
-    
+
+  output$pareto_count <- renderText({
     req(recommendation())
-    
+    scenario_selected <- recommendation()$Scenario
+    n_pareto <- sum(resultado_cenarios$Scenario == scenario_selected & resultado_cenarios$Pareto_4obj_scenario, na.rm = TRUE)
+    paste(n_pareto, "non-dominated combinations")
+  })
+
+  output$pareto_selected_summary <- renderText({
+
+    req(recommendation())
+
     rec <- recommendation()
-    
+
     paste0(
       format(
         rec$Zn_kg_ha,
@@ -1149,31 +1760,38 @@ server <- function(input, output, session) {
       rec$Application_Mode
     )
   })
-  
+
   output$pareto_plot <- renderPlot({
-    
+
     req(recommendation())
-    
+
     rec <- recommendation()
-    
-    plot_data <- pareto_plot_data %>%
+
+    plot_data <- resultado_cenarios %>%
+      filter(Scenario == rec$Scenario) %>%
+      transmute(
+        Zn, Fe, AppMode,
+        Pred_Yield, Pred_Zn_mgkg, Pred_Fe_mgkg,
+        Net_Profit = Net_Profit_Scenario,
+        Pareto_4obj = Pareto_4obj_scenario
+      ) %>%
       mutate(
-        
+
         Pareto_Status = factor(
-          
+
           ifelse(
             Pareto_4obj,
             "Pareto-efficient",
             "Dominated"
           ),
-          
+
           levels = c(
             "Dominated",
             "Pareto-efficient"
           )
         )
       )
-    
+
     current_rec <- plot_data %>%
       filter(
         Zn == rec$Zn_kg_ha,
@@ -1183,7 +1801,7 @@ server <- function(input, output, session) {
       mutate(
         Selected_Label = "Selected"
       )
-    
+
     ggplot(
       plot_data,
       aes(
@@ -1191,7 +1809,7 @@ server <- function(input, output, session) {
         y = Net_Profit
       )
     ) +
-      
+
       # Dominated alternatives
       geom_point(
         data = filter(
@@ -1204,10 +1822,10 @@ server <- function(input, output, session) {
         ),
         shape = 21,
         alpha = 0.35,
-        color = "grey45",
+        color = "#7A9B86",
         stroke = 0.4
       ) +
-      
+
       # Pareto-efficient alternatives
       geom_point(
         data = filter(
@@ -1220,10 +1838,10 @@ server <- function(input, output, session) {
         ),
         shape = 24,
         alpha = 0.90,
-        color = "black",
+        color = "#174C38",
         stroke = 0.7
       ) +
-      
+
       # Selected recommendation
       geom_point(
         data = current_rec,
@@ -1236,9 +1854,9 @@ server <- function(input, output, session) {
         size = 6.5,
         stroke = 1.6,
         fill = "white",
-        color = "black"
+        color = "#C49A32"
       ) +
-      
+
       geom_label(
         data = current_rec,
         aes(
@@ -1252,7 +1870,7 @@ server <- function(input, output, session) {
         label.size = 0.25,
         fill = "white"
       ) +
-      
+
       scale_size_continuous(
         name = "Predicted grain Zn\n(mg kg⁻¹)",
         range = c(
@@ -1260,29 +1878,30 @@ server <- function(input, output, session) {
           7
         )
       ) +
-      
+
       scale_fill_gradient(
         name = "Predicted grain Fe\n(mg kg⁻¹)",
-        low = "grey85",
-        high = "grey20"
+        low = "#FFF1C2",
+        high = "#B7791F"
       ) +
-      
+
       labs(
         x = "Predicted grain yield (kg ha⁻¹)",
         y = "Net profit (US$ ha⁻¹)",
-        
+
         subtitle = paste(
           "Circles = dominated alternatives;",
           "triangles = Pareto-efficient alternatives"
         ),
-        
+
         caption = paste(
           "Pareto efficiency is determined simultaneously from predicted grain yield,",
           "predicted grain Zn, predicted grain Fe and net profit.",
-          "The figure is a two-dimensional projection of that four-objective decision space."
+          "The figure is a two-dimensional projection of that four-objective decision space.",
+          sep = "\n"
         )
       ) +
-      
+
       guides(
         size = guide_legend(
           order = 1
@@ -1291,41 +1910,41 @@ server <- function(input, output, session) {
           order = 2
         )
       ) +
-      
+
       theme_minimal(
         base_size = 12
       ) +
-      
+
       theme(
         legend.position = "right",
         panel.grid.minor = element_blank(),
-        
+
         plot.subtitle = element_text(
           size = 11
         ),
-        
+
         plot.caption = element_text(
           hjust = 0,
           size = 9
         )
       )
   })
-  
+
   # ----------------------------------------------------------
   # 5.4 ECONOMIC ROBUSTNESS
   # ----------------------------------------------------------
-  
+
   output$economic_plot <- renderPlot({
-    
+
     req(recommendation())
-    
+
     plot_econ <- economic_robustness %>%
       filter(
         Treatment %in%
           economic_key_treatments$Treatment
       ) %>%
       mutate(
-        
+
         Scenario = factor(
           Scenario,
           levels = c(
@@ -1335,7 +1954,7 @@ server <- function(input, output, session) {
           )
         )
       )
-    
+
     ggplot(
       plot_econ,
       aes(
@@ -1344,44 +1963,57 @@ server <- function(input, output, session) {
         group = Treatment
       )
     ) +
-      
+
       geom_line(
         aes(
-          linetype = Treatment
+          linetype = Treatment,
+          color = Treatment
         ),
         linewidth = 1
       ) +
-      
+
       geom_point(
         aes(
-          shape = Treatment
+          shape = Treatment,
+          color = Treatment
         ),
         size = 2.5
       ) +
-      
+
+      scale_color_manual(
+        name = "Treatment",
+        values = c(
+          "#174C38",
+          "#C49A32",
+          "#3E8066",
+          "#B66A38",
+          "#587A9A"
+        )
+      ) +
+
       labs(
         x = "Economic scenario",
         y = "Net profit (US$ ha⁻¹)",
         linetype = "Treatment",
         shape = "Treatment",
-        
+
         caption = paste(
           "Economic robustness across unfavorable, baseline and favorable",
           "scenarios for selected strategic treatments."
         )
       ) +
-      
+
       theme_minimal(
         base_size = 12
       )
   })
-  
+
   # ----------------------------------------------------------
   # 5.5 MODEL RELIABILITY TABLES
   # ----------------------------------------------------------
-  
+
   output$plot_level_table <- renderTable({
-    
+
     plot_level_performance %>%
       transmute(
         Outcome,
@@ -1407,14 +2039,14 @@ server <- function(input, output, session) {
           Spearman_rho
         )
       )
-    
+
   },
   striped = TRUE,
   bordered = TRUE,
   spacing = "m")
-  
+
   output$treatment_level_table <- renderTable({
-    
+
     treatment_level_performance %>%
       transmute(
         Outcome,
@@ -1440,7 +2072,7 @@ server <- function(input, output, session) {
           Spearman_rho
         )
       )
-    
+
   },
   striped = TRUE,
   bordered = TRUE,
