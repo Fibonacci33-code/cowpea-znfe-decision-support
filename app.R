@@ -680,6 +680,7 @@ ui <- fluidPage(
       actionLink("nav_pareto", label = tagList(icon("bar-chart"), " Pareto analysis"), class = "cowpea-nav-link"),
       actionLink("nav_economic", label = tagList(icon("dollar-sign"), " Economic robustness"), class = "cowpea-nav-link"),
       actionLink("nav_reliability", label = tagList(icon("shield"), " Model reliability"), class = "cowpea-nav-link"),
+      actionLink("nav_environmental", label = tagList(icon("globe"), " Environmental assessment"), class = "cowpea-nav-link"),
       actionLink("nav_about", label = tagList(icon("info-circle"), " About"), class = "cowpea-nav-link")
     )
   ),
@@ -748,6 +749,40 @@ ui <- fluidPage(
         numericInput("local_cost_s", "Soil application cost (USD/ha)", value = 43.82, min = 0, step = 1),
         numericInput("local_cost_f", "Foliar application cost (USD/ha)", value = 62.59, min = 0, step = 1),
         numericInput("local_cost_sf", "Combined application cost (USD/ha)", value = 106.41, min = 0, step = 1)
+      ),
+
+      tags$details(
+        tags$summary("Local Environmental Parameters"),
+        p("Optional environmental context. Inputs do not modify model predictions."),
+        h5("Soil conditions"),
+        numericInput("env_soil_ph", "Soil pH", value = NA_real_, min = 0, max = 14, step = 0.1),
+        selectInput(
+          "env_soil_texture", "Soil texture",
+          choices = c(
+            "Not specified" = "",
+            "Sand" = "Sand",
+            "Loamy sand" = "Loamy sand",
+            "Sandy loam" = "Sandy loam",
+            "Loam" = "Loam",
+            "Silt loam" = "Silt loam",
+            "Silt" = "Silt",
+            "Sandy clay loam" = "Sandy clay loam",
+            "Clay loam" = "Clay loam",
+            "Silty clay loam" = "Silty clay loam",
+            "Sandy clay" = "Sandy clay",
+            "Silty clay" = "Silty clay",
+            "Clay" = "Clay"
+          )
+        ),
+        numericInput("env_soil_zn", "Available soil Zn (DTPA, mg/kg)", value = NA_real_, min = 0, step = 0.1),
+        numericInput("env_soil_fe", "Available soil Fe (DTPA, mg/kg)", value = NA_real_, min = 0, step = 0.1),
+        h5("Climate conditions"),
+        textInput("env_climate_period", "Climate reference period (e.g., Apr-Jul 2025)", value = ""),
+        numericInput("env_tmax", "Mean maximum temperature (deg C)", value = NA_real_, step = 0.1),
+        numericInput("env_tmin", "Mean minimum temperature (deg C)", value = NA_real_, step = 0.1),
+        numericInput("env_rainfall", "Cumulative rainfall (mm)", value = NA_real_, min = 0, step = 1),
+        numericInput("env_rh_min", "Minimum relative humidity (%)", value = NA_real_, min = 0, max = 100, step = 1),
+        numericInput("env_rh_max", "Maximum relative humidity (%)", value = NA_real_, min = 0, max = 100, step = 1)
       ),
 
       actionButton(
@@ -1244,6 +1279,53 @@ ui <- fluidPage(
           )
         ),
 
+        # ======================================================
+        # TAB 5 - ENVIRONMENTAL ASSESSMENT
+        # ======================================================
+
+        tabPanel(
+          title = "Environmental assessment",
+          br(),
+          h3("Local environmental assessment"),
+          p(
+            "Compare local soil and climate conditions with the experimental reference conditions from Namacurra, Mozambique."
+          ),
+
+          div(
+            class = "scientific-card",
+            h4("1. Soil assessment"),
+            p("Comparison with baseline soil conditions measured before planting in Namacurra, Mozambique."),
+            tableOutput("soil_assessment_table"),
+            p(
+              class = "environmental-note",
+              "Differences describe environmental context only; they do not represent predicted changes in crop performance."
+            )
+          ),
+
+          div(
+            class = "scientific-card",
+            h4("2. Climate assessment"),
+            p(
+              "Reference: Quelimane meteorological station, April-July 2025 (complete calendar months)."
+            ),
+            tableOutput("climate_assessment_table"),
+            p(
+              class = "environmental-note",
+              "Climate comparisons are descriptive. Rainfall totals are directly comparable only for equivalent periods."
+            )
+          ),
+
+          div(
+            class = "scientific-card",
+            h4("3. Scientific interpretation"),
+            uiOutput("environmental_interpretation"),
+            p(
+              class = "environmental-note",
+              "Environmental comparisons are descriptive and do not modify predicted grain yield, Zn, Fe or economic outcomes. External validation is required before applying predictions to new environments."
+            )
+          )
+        ),
+
         # TAB 5 — ABOUT
         # ======================================================
 
@@ -1426,6 +1508,267 @@ ui <- fluidPage(
 
 server <- function(input, output, session) {
   # ----------------------------------------------------------
+  # ----------------------------------------------------------
+  # 5.0A LOCAL SOIL ASSESSMENT (DESCRIPTIVE ONLY)
+  # ----------------------------------------------------------
+
+  output$soil_assessment_table <- renderTable({
+
+    format_numeric <- function(value, digits = 2) {
+      if (is.null(value) || length(value) != 1 ||
+          is.na(value) || !is.finite(value)) {
+        return("Not provided")
+      }
+      format(round(value, digits), trim = TRUE, scientific = FALSE)
+    }
+
+    format_difference <- function(value, reference) {
+      if (is.null(value) || length(value) != 1 ||
+          is.na(value) || !is.finite(value)) {
+        return("Not available")
+      }
+      sprintf("%+.2f", value - reference)
+    }
+
+    texture <- input$env_soil_texture
+    texture_valid <- !is.null(texture) && length(texture) == 1 &&
+      !is.na(texture) && nzchar(texture)
+
+    data.frame(
+      Parameter = c(
+        "Soil pH",
+        "Soil texture",
+        "Available Zn (DTPA, mg/kg)",
+        "Available Fe (DTPA, mg/kg)"
+      ),
+      `Namacurra reference` = c(
+        "6.9",
+        "Sandy loam",
+        "0.1",
+        "31"
+      ),
+      `Local input` = c(
+        format_numeric(input$env_soil_ph),
+        if (texture_valid) texture else "Not provided",
+        format_numeric(input$env_soil_zn),
+        format_numeric(input$env_soil_fe)
+      ),
+      Difference = c(
+        format_difference(input$env_soil_ph, 6.9),
+        if (!texture_valid) "Not available"
+        else if (texture == "Sandy loam") "Same" else "Different",
+        format_difference(input$env_soil_zn, 0.1),
+        format_difference(input$env_soil_fe, 31)
+      ),
+      check.names = FALSE
+    )
+  }, striped = TRUE, bordered = TRUE, spacing = "m")
+
+  # ----------------------------------------------------------
+  # 5.0B LOCAL CLIMATE ASSESSMENT (DESCRIPTIVE ONLY)
+  # ----------------------------------------------------------
+
+  output$climate_assessment_table <- renderTable({
+
+    reference <- c(28.68, 19.83, 352.1, 57, 96)
+
+    local_values <- list(
+      input$env_tmax,
+      input$env_tmin,
+      input$env_rainfall,
+      input$env_rh_min,
+      input$env_rh_max
+    )
+
+    valid_number <- function(x) {
+      is.numeric(x) && length(x) == 1 &&
+        !is.na(x) && is.finite(x)
+    }
+
+    period <- input$env_climate_period
+
+    period_text <- if (
+      is.null(period) || length(period) != 1 ||
+      is.na(period) || !nzchar(trimws(period))
+    ) {
+      "Not provided"
+    } else {
+      trimws(period)
+    }
+
+    normalized_period <- tolower(gsub(
+      "[[:space:]\u2013\u2014-]+", "",
+      period_text
+    ))
+
+    matching_period <- normalized_period %in%
+      c("aprjul2025", "apriljuly2025")
+
+    local_display <- vapply(
+      local_values,
+      function(x) {
+        if (!valid_number(x)) return("Not provided")
+        sprintf("%.2f", x)
+      },
+      character(1)
+    )
+
+    difference_display <- vapply(
+      seq_along(reference),
+      function(i) {
+        x <- local_values[[i]]
+        if (!valid_number(x)) return("Not available")
+        if (!matching_period) return("Period not matched")
+        sprintf("%+.2f", x - reference[i])
+      },
+      character(1)
+    )
+
+    data.frame(
+      Parameter = c(
+        "Mean maximum temperature (deg C)",
+        "Mean minimum temperature (deg C)",
+        "Cumulative rainfall (mm)",
+        "Minimum relative humidity (%)",
+        "Maximum relative humidity (%)"
+      ),
+      `Quelimane reference (Apr-Jul 2025)` =
+        sprintf("%.2f", reference),
+      `Local input` = local_display,
+      Difference = difference_display,
+      check.names = FALSE
+    )
+
+  }, striped = TRUE, bordered = TRUE, spacing = "m")
+
+  # ----------------------------------------------------------
+  # 5.0C SCIENTIFIC ENVIRONMENTAL INTERPRETATION
+  # ----------------------------------------------------------
+
+  output$environmental_interpretation <- renderUI({
+
+    valid_number <- function(x) {
+      is.numeric(x) && length(x) == 1 &&
+        !is.na(x) && is.finite(x)
+    }
+
+    numeric_interpretation <- function(label, value, reference, unit = "") {
+      if (!valid_number(value)) {
+        return(p(paste(label, ": local value not provided.")))
+      }
+
+      difference <- value - reference
+
+      if (abs(difference) < 1e-9) {
+        message <- "matches the experimental reference"
+      } else if (difference > 0) {
+        message <- "is above the experimental reference"
+      } else {
+        message <- "is below the experimental reference"
+      }
+
+      p(sprintf(
+        "%s: %.2f %s (%s; difference: %+.2f %s).",
+        label, value, unit, message, difference, unit
+      ))
+    }
+
+    texture <- input$env_soil_texture
+
+    texture_interpretation <- if (
+      is.null(texture) || length(texture) != 1 ||
+      is.na(texture) || !nzchar(texture)
+    ) {
+      p("Soil texture: local value not provided.")
+    } else if (texture == "Sandy loam") {
+      p("Soil texture: matches the experimental reference (Sandy loam).")
+    } else {
+      p(paste(
+        "Soil texture:", texture,
+        "- differs from the experimental reference (Sandy loam)."
+      ))
+    }
+
+    climate_period <- input$env_climate_period
+
+    climate_period_text <- if (
+      is.null(climate_period) || length(climate_period) != 1 ||
+      is.na(climate_period) || !nzchar(trimws(climate_period))
+    ) {
+      ""
+    } else {
+      trimws(climate_period)
+    }
+
+    normalized_climate_period <- tolower(gsub(
+      "[[:space:]–—-]+", "",
+      climate_period_text
+    ))
+
+    matching_climate_period <- normalized_climate_period %in%
+      c("aprjul2025", "apriljuly2025")
+
+    climate_labels <- c(
+      "Mean maximum temperature",
+      "Mean minimum temperature",
+      "Cumulative rainfall",
+      "Minimum relative humidity",
+      "Maximum relative humidity"
+    )
+
+    climate_values <- list(
+      input$env_tmax,
+      input$env_tmin,
+      input$env_rainfall,
+      input$env_rh_min,
+      input$env_rh_max
+    )
+
+    climate_reference <- c(28.68, 19.83, 352.1, 57, 96)
+    climate_units <- c("deg C", "deg C", "mm", "%", "%")
+
+    climate_interpretation <- if (!nzchar(climate_period_text)) {
+      tagList(
+        p("Climate reference period: not provided."),
+        p("A comparable period is required for numerical climate differences.")
+      )
+    } else if (!matching_climate_period) {
+      tagList(
+        p(paste("Local climate period:", climate_period_text)),
+        p(
+          "The local period does not match the April-July 2025 reference. Direct numerical differences are not reported."
+        )
+      )
+    } else {
+      tagList(
+        p("The local period matches the April-July 2025 reference label."),
+        lapply(seq_along(climate_labels), function(i) {
+          numeric_interpretation(
+            climate_labels[i],
+            climate_values[[i]],
+            climate_reference[i],
+            climate_units[i]
+          )
+        })
+      )
+    }
+
+    tagList(
+      h5("Soil interpretation"),
+      numeric_interpretation("Soil pH", input$env_soil_ph, 6.9),
+      texture_interpretation,
+      numeric_interpretation(
+        "Available Zn (DTPA)", input$env_soil_zn, 0.1, "mg/kg"
+      ),
+      numeric_interpretation(
+        "Available Fe (DTPA)", input$env_soil_fe, 31, "mg/kg"
+      ),
+      hr(),
+      h5("Climate interpretation"),
+      climate_interpretation
+    )
+  })
+
   # 5.0 TOP NAVIGATION
   # ----------------------------------------------------------
 
@@ -1435,6 +1778,7 @@ server <- function(input, output, session) {
       "nav_pareto",
       "nav_economic",
       "nav_reliability",
+      "nav_environmental",
       "nav_about"
     )
 
@@ -1443,6 +1787,7 @@ server <- function(input, output, session) {
       "Pareto analysis",
       "Economic robustness",
       "Model reliability",
+      "Environmental assessment",
       "About"
     )
 
@@ -1467,6 +1812,10 @@ server <- function(input, output, session) {
 
   observeEvent(input$nav_reliability, {
     updateTabsetPanel(session, "main_tabs", selected = "Model reliability")
+  })
+
+  observeEvent(input$nav_environmental, {
+    updateTabsetPanel(session, "main_tabs", selected = "Environmental assessment")
   })
 
   observeEvent(input$nav_about, {
