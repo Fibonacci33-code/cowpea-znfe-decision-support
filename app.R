@@ -1621,7 +1621,8 @@ server <- function(input, output, session) {
         if (rec$Application_Mode %in% c("S", "SF")) {
           p(
             strong("Soil application: "),
-            "Fertilizers applied in planting furrows at sowing."
+            "Apply the full prescribed Zn and Fe rates in planting ",
+            "furrows at sowing, for nutrients with non-zero rates."
           )
         },
 
@@ -1631,31 +1632,45 @@ server <- function(input, output, session) {
               strong("Foliar solution: "),
               paste(
                 c(
-                  if (rec$Zn_kg_ha > 0) "Zn: 5 g/L (0.5% w/v)",
-                  if (rec$Fe_kg_ha > 0) "Fe: 1 g/L (0.1% w/v)"
+                  if (rec$Zn_kg_ha > 0)
+                    "Zinc sulfate monohydrate (ZnSO4.H2O): 5 g/L of product",
+                  if (rec$Fe_kg_ha > 0)
+                    "Fe-EDTA: 1 g/L of product"
                 ),
                 collapse = "; "
               )
             ),
             p(
               strong("Application timing: "),
-              "Two equal foliar applications at 40 and 45 days after planting."
+              "Two foliar sprays at 40 and 45 days after planting, ",
+              "during flowering."
+            ),
+            p(
+              strong("Application technique: "),
+              "Spray in the late afternoon until leaves are uniformly ",
+              "wetted, without runoff."
             )
           )
         },
 
         if (rec$Application_Mode == "SF") {
           p(
-            em(
-              "Combined application uses both soil and foliar routes; ",
-              "the dose is not divided equally between these routes."
-            )
+            strong("Combined soil + foliar application: "),
+            "The full prescribed soil dose is applied at sowing. ",
+            "Two additional foliar sprays are subsequently applied. ",
+            "This is not a 50/50 split between soil and foliar routes."
           )
         },
 
         p(
           class = "text-muted",
-          em("These procedures reflect the field experiment and are not independently validated for other environments.")
+          em(
+            "These guidelines describe the Namacurra field experiment. ",
+            "Foliar spray volume was not quantified per hectare; ",
+            "therefore, total foliar nutrient mass cannot be inferred. ",
+            "Adaptation to other soils, weather conditions or crop ",
+            "development stages requires further validation."
+          )
         )
       ),
 
