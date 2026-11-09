@@ -815,3 +815,82 @@ a:hover {
     padding: 19px;
   }
 }
+
+/* ==========================================
+   LOCAL PARAMETER ACCORDIONS
+   ========================================== */
+
+.well details {
+  margin: 14px 0;
+  border: 1px solid var(--cowpea-border);
+  border-radius: 12px;
+  background: var(--cowpea-white);
+  overflow: hidden;
+}
+
+.well details > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px 16px;
+  background: #F0F6F0;
+  color: var(--cowpea-green);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  list-style: none;
+  transition: background 0.2s ease;
+}
+
+.well details > summary::-webkit-details-marker {
+  display: none;
+}
+
+.well details > summary::after {
+  content: "\25BC";
+  font-size: 11px;
+  color: var(--cowpea-leaf);
+  transition: transform 0.2s ease;
+}
+
+.well details[open] > summary::after {
+  transform: rotate(180deg);
+}
+
+.well details > summary:hover {
+  background: #E3EFE5;
+}
+
+.well details > summary:focus-visible {
+  outline: 3px solid var(--cowpea-gold);
+  outline-offset: -3px;
+}
+
+.well details[open] {
+  border-color: var(--cowpea-leaf);
+  padding-bottom: 12px;
+}
+
+.well details > :not(summary) {
+  margin-left: 14px;
+  margin-right: 14px;
+}
+
+
+/* Parameter accordion icon alignment */
+.well details > summary {
+  justify-content: flex-start;
+  gap: 10px;
+}
+
+.well details > summary > .fa,
+.well details > summary > .fas {
+  width: 18px;
+  flex-shrink: 0;
+  text-align: center;
+}
+
+.well details > summary::after {
+  margin-left: auto;
+}

@@ -740,7 +740,7 @@ ui <- fluidPage(
       ),
 
       tags$details(
-        tags$summary("Local Economic Parameters"),
+        tags$summary(icon("dollar-sign"), " Local Economic Parameters"),
         p("Optional economic simulation inputs (USD)."),
         numericInput("local_grain_price", "Grain price (USD/kg)", value = 0.70, min = 0, step = 0.01),
         numericInput("local_zn_price", "Zn fertilizer price (USD/kg)", value = 0.87, min = 0, step = 0.01),
@@ -752,7 +752,7 @@ ui <- fluidPage(
       ),
 
       tags$details(
-        tags$summary("Local Environmental Parameters"),
+        tags$summary(icon("leaf"), " Local Environmental Parameters"),
         p("Optional environmental context. Inputs do not modify model predictions."),
         h5("Soil conditions"),
         numericInput("env_soil_ph", "Soil pH", value = NA_real_, min = 0, max = 14, step = 0.1),
