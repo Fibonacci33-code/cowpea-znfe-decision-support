@@ -67,13 +67,14 @@ recommend_treatment_scenario <- function(
       "Baseline",
       "Favorable",
       "Unfavorable"
-    )
+    ),
+    economic_data = resultado_cenarios
 ) {
 
   objective <- match.arg(objective)
   scenario  <- match.arg(scenario)
 
-  scenario_data <- resultado_cenarios %>%
+  scenario_data <- economic_data %>%
     filter(Scenario == scenario)
 
   recommendation <- switch(
@@ -281,7 +282,8 @@ recommend_treatment_with_uncertainty <- function(
       "Baseline",
       "Favorable",
       "Unfavorable"
-    )
+    ),
+    economic_data = resultado_cenarios
 ) {
 
   objective <- match.arg(objective)
@@ -290,7 +292,8 @@ recommend_treatment_with_uncertainty <- function(
   recommendation <-
     recommend_treatment_scenario(
       objective = objective,
-      scenario = scenario
+      scenario = scenario,
+      economic_data = economic_data
     )
 
   uncertainty_row <-
@@ -330,6 +333,132 @@ recommend_treatment_with_uncertainty <- function(
   )
 
   return(output)
+}
+
+# ------------------------------------------------------------
+# 1A.4 LOCAL ECONOMIC SCENARIO SIMULATION
+# ------------------------------------------------------------
+
+calculate_local_economics <- function(
+    grain_price_local = 0.70,
+    zn_price_local = 0.87,
+    fe_price_local = 5.63,
+    baseline_cost_local = 234.72,
+    cost_s = 43.82,
+    cost_f = 62.59,
+    cost_sf = 106.41
+) {
+
+  parameters <- c(
+    grain_price_local, zn_price_local, fe_price_local,
+    baseline_cost_local, cost_s, cost_f, cost_sf
+  )
+
+  if (!all(is.finite(parameters)) || any(parameters < 0)) {
+    stop("Economic parameters must be finite, non-negative numbers.")
+  }
+
+  result <- resultado_cenarios
+
+  scenario_factor <- c(
+    Unfavorable = 1.20,
+    Baseline = 1.00,
+    Favorable = 0.80
+  )
+
+  cost_multiplier <- unname(
+    scenario_factor[as.character(result$Scenario)]
+  )
+
+  revenue_multiplier <- 2 - cost_multiplier
+
+  application_costs <- c(
+    S = cost_s,
+    F = cost_f,
+    SF = cost_sf
+  )
+
+  result$Grain_Price <- grain_price_local * revenue_multiplier
+
+  result$Application_Cost <- unname(
+    application_costs[as.character(result$AppMode)]
+  )
+
+  result$Application_Cost_Scenario <-
+    result$Application_Cost * cost_multiplier
+
+  result$Zn_Cost_Scenario <-
+    result$Zn * zn_price_local * cost_multiplier
+
+  result$Fe_Cost_Scenario <-
+    result$Fe * fe_price_local * cost_multiplier
+
+  result$Total_Cost_Scenario <-
+    baseline_cost_local +
+    result$Application_Cost_Scenario +
+    result$Zn_Cost_Scenario +
+    result$Fe_Cost_Scenario
+
+  result$Gross_Revenue_Scenario <-
+    result$Pred_Yield * result$Grain_Price
+
+  result$Net_Profit_Scenario <-
+    result$Gross_Revenue_Scenario -
+    result$Total_Cost_Scenario
+
+  normalize_minmax <- function(values) {
+    spread <- max(values) - min(values)
+    if (spread == 0) return(rep(1, length(values)))
+    (values - min(values)) / spread
+  }
+
+  for (scenario in unique(result$Scenario)) {
+
+    idx <- which(result$Scenario == scenario)
+
+    result$Yield_norm[idx] <-
+      normalize_minmax(result$Pred_Yield[idx])
+
+    result$Zn_norm[idx] <-
+      normalize_minmax(result$Pred_Zn_mgkg[idx])
+
+    result$Fe_norm[idx] <-
+      normalize_minmax(result$Pred_Fe_mgkg[idx])
+
+    result$Profit_norm[idx] <-
+      normalize_minmax(result$Net_Profit_Scenario[idx])
+
+    result$Dist_Ideal_4_scenario[idx] <- sqrt(
+      (1 - result$Yield_norm[idx])^2 +
+      (1 - result$Zn_norm[idx])^2 +
+      (1 - result$Fe_norm[idx])^2 +
+      (1 - result$Profit_norm[idx])^2
+    )
+
+    objectives <- as.matrix(
+      result[idx, c(
+        "Pred_Yield", "Pred_Zn_mgkg",
+        "Pred_Fe_mgkg", "Net_Profit_Scenario"
+      )]
+    )
+
+    result$Pareto_4obj_scenario[idx] <- vapply(
+      seq_len(nrow(objectives)),
+      function(i) {
+        !any(vapply(
+          seq_len(nrow(objectives)),
+          function(j) {
+            all(objectives[j, ] >= objectives[i, ]) &&
+              any(objectives[j, ] > objectives[i, ])
+          },
+          logical(1)
+        ))
+      },
+      logical(1)
+    )
+  }
+
+  result
 }
 
 # ------------------------------------------------------------
@@ -607,6 +736,18 @@ ui <- fluidPage(
         label = "Economic scenario",
         choices = scenario_labels,
         selected = "Baseline"
+      ),
+
+      tags$details(
+        tags$summary("Local Economic Parameters"),
+        p("Optional economic simulation inputs (USD)."),
+        numericInput("local_grain_price", "Grain price (USD/kg)", value = 0.70, min = 0, step = 0.01),
+        numericInput("local_zn_price", "Zn fertilizer price (USD/kg)", value = 0.87, min = 0, step = 0.01),
+        numericInput("local_fe_price", "Fe fertilizer price (USD/kg)", value = 5.63, min = 0, step = 0.01),
+        numericInput("local_baseline_cost", "Baseline production cost (USD/ha)", value = 234.72, min = 0, step = 1),
+        numericInput("local_cost_s", "Soil application cost (USD/ha)", value = 43.82, min = 0, step = 1),
+        numericInput("local_cost_f", "Foliar application cost (USD/ha)", value = 62.59, min = 0, step = 1),
+        numericInput("local_cost_sf", "Combined application cost (USD/ha)", value = 106.41, min = 0, step = 1)
       ),
 
       actionButton(
@@ -921,6 +1062,13 @@ ui <- fluidPage(
             )
           ),
 
+          p(
+            style = "font-size: 13px; color: #66776C;",
+            "Pareto efficiency is recalculated using the selected economic scenario ",
+            "and user-specified prices and costs. Changes in economic assumptions ",
+            "may alter Pareto classification, while agronomic predictions remain unchanged."
+          ),
+
           wellPanel(
             fluidRow(
 
@@ -977,7 +1125,9 @@ ui <- fluidPage(
                 "maximum grain Fe concentration;",
                 "the balanced four-objective recommendation;",
                 "and maximum net profit under unfavorable economic conditions.",
-                "All five treatments were Pareto-efficient across the three economic scenarios."
+                "These five strategic treatments were identified using the original framework assumptions. ",
+                "Their economic performance is recalculated using the user-specified prices and costs; ",
+                "their Pareto status may change under alternative economic assumptions."
               )
             )
           ),
@@ -1335,12 +1485,29 @@ server <- function(input, output, session) {
   # 5.1 GENERATE RECOMMENDATION
   # ----------------------------------------------------------
 
+  economic_results <- eventReactive(
+    input$generate,
+    {
+      calculate_local_economics(
+        grain_price_local = input$local_grain_price,
+        zn_price_local = input$local_zn_price,
+        fe_price_local = input$local_fe_price,
+        baseline_cost_local = input$local_baseline_cost,
+        cost_s = input$local_cost_s,
+        cost_f = input$local_cost_f,
+        cost_sf = input$local_cost_sf
+      )
+    },
+    ignoreInit = TRUE
+  )
+
   recommendation <- eventReactive(
     input$generate,
     {
       recommend_treatment_with_uncertainty(
         objective = input$objective,
-        scenario = input$scenario
+        scenario = input$scenario,
+        economic_data = economic_results()
       )
     },
     ignoreInit = TRUE
@@ -1612,6 +1779,12 @@ server <- function(input, output, session) {
               )
             )
           )
+        ),
+
+        p(
+          style = "font-size: 13px; color: #66776C; margin-top: 14px;",
+          "Economic simulation based on the selected scenario and user-specified prices and costs. ",
+          "Agronomic predictions and experimental uncertainty remain unchanged."
         )
       ),
 
@@ -1782,7 +1955,8 @@ server <- function(input, output, session) {
   output$pareto_count <- renderText({
     req(recommendation())
     scenario_selected <- recommendation()$Scenario
-    n_pareto <- sum(resultado_cenarios$Scenario == scenario_selected & resultado_cenarios$Pareto_4obj_scenario, na.rm = TRUE)
+    economic_data <- economic_results()
+    n_pareto <- sum(economic_data$Scenario == scenario_selected & economic_data$Pareto_4obj_scenario, na.rm = TRUE)
     paste(n_pareto, "non-dominated combinations")
   })
 
@@ -1815,7 +1989,7 @@ server <- function(input, output, session) {
 
     rec <- recommendation()
 
-    plot_data <- resultado_cenarios %>%
+    plot_data <- economic_results() %>%
       filter(Scenario == rec$Scenario) %>%
       transmute(
         Zn, Fe, AppMode,
@@ -1986,7 +2160,16 @@ server <- function(input, output, session) {
 
     req(recommendation())
 
-    plot_econ <- economic_robustness %>%
+    plot_econ <- economic_results() %>%
+      mutate(
+        Treatment = paste0(
+          format(Zn, trim = TRUE, scientific = FALSE),
+          " Zn + ",
+          format(Fe, trim = TRUE, scientific = FALSE),
+          " Fe + ",
+          AppMode
+        )
+      ) %>%
       filter(
         Treatment %in%
           economic_key_treatments$Treatment
