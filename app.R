@@ -1445,6 +1445,54 @@ server <- function(input, output, session) {
       ),
 
       # ------------------------------------------------------
+      # EXPERIMENTAL APPLICATION GUIDELINES
+      # ------------------------------------------------------
+
+      wellPanel(
+        h4("Application guidelines"),
+
+        if (rec$Application_Mode %in% c("S", "SF")) {
+          p(
+            strong("Soil application: "),
+            "Fertilizers applied in planting furrows at sowing."
+          )
+        },
+
+        if (rec$Application_Mode %in% c("F", "SF")) {
+          tagList(
+            p(
+              strong("Foliar solution: "),
+              paste(
+                c(
+                  if (rec$Zn_kg_ha > 0) "Zn: 5 g/L (0.5% w/v)",
+                  if (rec$Fe_kg_ha > 0) "Fe: 1 g/L (0.1% w/v)"
+                ),
+                collapse = "; "
+              )
+            ),
+            p(
+              strong("Application timing: "),
+              "Two equal foliar applications at 40 and 45 days after planting."
+            )
+          )
+        },
+
+        if (rec$Application_Mode == "SF") {
+          p(
+            em(
+              "Combined application uses both soil and foliar routes; ",
+              "the dose is not divided equally between these routes."
+            )
+          )
+        },
+
+        p(
+          class = "text-muted",
+          em("These procedures reflect the field experiment and are not independently validated for other environments.")
+        )
+      ),
+
+      # ------------------------------------------------------
       # 2. PREDICTED OUTCOMES
       # ------------------------------------------------------
 
