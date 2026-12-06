@@ -1,6 +1,6 @@
 # ============================================================
 # COWPEA Zn-Fe DECISION SUPPORT FRAMEWORK
-# Prototype V1.5
+# Experimental Prototype V2.1
 # ============================================================
 
 library(shiny)
@@ -13,7 +13,18 @@ library(nnet)
 # 1. LOAD FROZEN ANALYTICAL ENGINE V1.0
 # ------------------------------------------------------------
 
-load("ML_framework_V1.0.RData")
+
+# ============================================================
+# HARMONIZED SCIENTIFIC ENGINE - V2.1
+# Transitional integration: not ready for deployment
+# ============================================================
+source("scientific_engine.R", local = TRUE)
+
+stopifnot(nrow(dados_decisao) == 192)
+stopifnot(nrow(grid_decisao) == 48)
+stopifnot(nrow(model_performance) == 9)
+stopifnot(nrow(economic_key_treatments) == 6)
+
 
 # ------------------------------------------------------------
 # 1A. EXPERIMENTAL DOMAIN CHECK FOR CLOUD
@@ -133,6 +144,7 @@ recommend_treatment_scenario <- function(
     Predicted_Grain_Zn_mg_kg = recommendation$Pred_Zn_mgkg[1],
     Predicted_Grain_Fe_mg_kg = recommendation$Pred_Fe_mgkg[1],
     Net_Profit_USD_ha = recommendation$Net_Profit_Scenario[1],
+    Economic_Accounting = as.character(recommendation$Economic_Model[1]),
     Within_Experimental_Domain =
       domain_result$Within_Experimental_Domain[1],
     Reliability_Message =
@@ -339,6 +351,8 @@ recommend_treatment_with_uncertainty <- function(
 # 1A.4 LOCAL ECONOMIC SCENARIO SIMULATION
 # ------------------------------------------------------------
 
+
+
 calculate_local_economics <- function(
     grain_price_local = 0.70,
     zn_price_local = 0.87,
@@ -346,31 +360,47 @@ calculate_local_economics <- function(
     baseline_cost_local = 234.72,
     cost_s = 43.82,
     cost_f = 62.59,
-    cost_sf = 106.41
+    cost_sf = 106.41,
+    accounting = c("Reference", "Cumulative")
 ) {
 
+  accounting <- match.arg(accounting)
+
   parameters <- c(
-    grain_price_local, zn_price_local, fe_price_local,
-    baseline_cost_local, cost_s, cost_f, cost_sf
+    grain_price_local,
+    zn_price_local,
+    fe_price_local,
+    baseline_cost_local,
+    cost_s,
+    cost_f,
+    cost_sf
   )
 
-  if (!all(is.finite(parameters)) || any(parameters < 0)) {
-    stop("Economic parameters must be finite, non-negative numbers.")
+  if (
+    length(parameters) != 7 ||
+    !all(is.finite(parameters)) ||
+    any(parameters < 0)
+  ) {
+    stop(
+      "Economic parameters must be finite, non-negative numbers."
+    )
   }
 
-  result <- resultado_cenarios
-
-  scenario_factor <- c(
-    Unfavorable = 1.20,
-    Baseline = 1.00,
-    Favorable = 0.80
+  result <- build_compatible_economics(
+    accounting
   )
 
   cost_multiplier <- unname(
-    scenario_factor[as.character(result$Scenario)]
+    scientific_config$scenario_cost_multiplier[
+      as.character(result$Scenario)
+    ]
   )
 
-  revenue_multiplier <- 2 - cost_multiplier
+  revenue_multiplier <- unname(
+    scientific_config$scenario_revenue_multiplier[
+      as.character(result$Scenario)
+    ]
+  )
 
   application_costs <- c(
     S = cost_s,
@@ -378,20 +408,46 @@ calculate_local_economics <- function(
     SF = cost_sf
   )
 
-  result$Grain_Price <- grain_price_local * revenue_multiplier
+  frequency <- if (
+    accounting == "Cumulative"
+  ) {
+
+    unname(
+      scientific_config$application_frequency[
+        as.character(result$AppMode)
+      ]
+    )
+
+  } else {
+
+    rep(1, nrow(result))
+  }
+
+  result$Grain_Price <-
+    grain_price_local *
+    revenue_multiplier
 
   result$Application_Cost <- unname(
-    application_costs[as.character(result$AppMode)]
+    application_costs[
+      as.character(result$AppMode)
+    ]
   )
 
   result$Application_Cost_Scenario <-
-    result$Application_Cost * cost_multiplier
+    result$Application_Cost *
+    cost_multiplier
 
   result$Zn_Cost_Scenario <-
-    result$Zn * zn_price_local * cost_multiplier
+    result$Zn *
+    zn_price_local *
+    frequency *
+    cost_multiplier
 
   result$Fe_Cost_Scenario <-
-    result$Fe * fe_price_local * cost_multiplier
+    result$Fe *
+    fe_price_local *
+    frequency *
+    cost_multiplier
 
   result$Total_Cost_Scenario <-
     baseline_cost_local +
@@ -400,66 +456,141 @@ calculate_local_economics <- function(
     result$Fe_Cost_Scenario
 
   result$Gross_Revenue_Scenario <-
-    result$Pred_Yield * result$Grain_Price
+    result$Pred_Yield *
+    result$Grain_Price
 
   result$Net_Profit_Scenario <-
     result$Gross_Revenue_Scenario -
     result$Total_Cost_Scenario
 
-  normalize_minmax <- function(values) {
-    spread <- max(values) - min(values)
-    if (spread == 0) return(rep(1, length(values)))
-    (values - min(values)) / spread
-  }
+  result$Rank_4obj_scenario <- NA_integer_
 
   for (scenario in unique(result$Scenario)) {
 
-    idx <- which(result$Scenario == scenario)
-
-    result$Yield_norm[idx] <-
-      normalize_minmax(result$Pred_Yield[idx])
-
-    result$Zn_norm[idx] <-
-      normalize_minmax(result$Pred_Zn_mgkg[idx])
-
-    result$Fe_norm[idx] <-
-      normalize_minmax(result$Pred_Fe_mgkg[idx])
-
-    result$Profit_norm[idx] <-
-      normalize_minmax(result$Net_Profit_Scenario[idx])
-
-    result$Dist_Ideal_4_scenario[idx] <- sqrt(
-      (1 - result$Yield_norm[idx])^2 +
-      (1 - result$Zn_norm[idx])^2 +
-      (1 - result$Fe_norm[idx])^2 +
-      (1 - result$Profit_norm[idx])^2
+    idx <- which(
+      result$Scenario == scenario
     )
 
-    objectives <- as.matrix(
+    result$Yield_norm[idx] <-
+      normalize_economic_objective(
+        result$Pred_Yield[idx]
+      )
+
+    result$Zn_norm[idx] <-
+      normalize_economic_objective(
+        result$Pred_Zn_mgkg[idx]
+      )
+
+    result$Fe_norm[idx] <-
+      normalize_economic_objective(
+        result$Pred_Fe_mgkg[idx]
+      )
+
+    result$Profit_norm[idx] <-
+      normalize_economic_objective(
+        result$Net_Profit_Scenario[idx]
+      )
+
+    normalized <- as.matrix(
       result[idx, c(
-        "Pred_Yield", "Pred_Zn_mgkg",
-        "Pred_Fe_mgkg", "Net_Profit_Scenario"
+        "Yield_norm",
+        "Zn_norm",
+        "Fe_norm",
+        "Profit_norm"
       )]
     )
 
-    result$Pareto_4obj_scenario[idx] <- vapply(
+    weights <- unname(
+      scientific_config$objective_weights[
+        c("Yield", "Zinc", "Iron", "Profit")
+      ]
+    )
+
+    result$Dist_Ideal_4_scenario[idx] <-
+      sqrt(
+        as.vector(
+          (1 - normalized)^2 %*% weights
+        )
+      )
+
+    objectives <- as.matrix(
+      result[idx, c(
+        "Pred_Yield",
+        "Pred_Zn_mgkg",
+        "Pred_Fe_mgkg",
+        "Net_Profit_Scenario"
+      )]
+    )
+
+    efficient <- vapply(
+
       seq_len(nrow(objectives)),
+
       function(i) {
+
         !any(vapply(
+
           seq_len(nrow(objectives)),
+
           function(j) {
-            all(objectives[j, ] >= objectives[i, ]) &&
-              any(objectives[j, ] > objectives[i, ])
+
+            all(
+              objectives[j, ] >= objectives[i, ]
+            ) &&
+            any(
+              objectives[j, ] > objectives[i, ]
+            )
           },
+
           logical(1)
         ))
       },
+
       logical(1)
     )
+
+    result$Pareto_4obj_scenario[idx] <-
+      efficient
+
+    pareto_idx <- idx[efficient]
+
+    ordered_idx <- pareto_idx[
+      order(
+        result$Dist_Ideal_4_scenario[pareto_idx],
+        as.character(result$AppMode[pareto_idx]),
+        result$Zn[pareto_idx],
+        result$Fe[pareto_idx]
+      )
+    ]
+
+    result$Rank_4obj_scenario[ordered_idx] <-
+      seq_along(ordered_idx)
   }
+
+  # Synchronize scientific scenario aliases
+
+  result$Scenario_Total_Cost <-
+    result$Total_Cost_Scenario
+
+  result$Scenario_Revenue <-
+    result$Gross_Revenue_Scenario
+
+  result$Scenario_Net_Profit <-
+    result$Net_Profit_Scenario
+
+  result$Scenario_Pareto <-
+    result$Pareto_4obj_scenario
+
+  result$Scenario_Distance <-
+    result$Dist_Ideal_4_scenario
+
+  result$Scenario_Rank <-
+    result$Rank_4obj_scenario
 
   result
 }
+
+
 
 # ------------------------------------------------------------
 # 1B. RECONSTRUCT VISUALIZATION OBJECTS
@@ -484,45 +615,39 @@ economic_robustness <- sensibilidade_economica %>%
   )
 
 # Strategic treatments used in the economic robustness plot.
-economic_key_treatments <- data.frame(
-  Zn = c(
-    15,
-    15,
-    15,
-    22.5,
-    0
-  ),
-  Fe = c(
-    15,
-    5,
-    25,
-    5,
-    15
-  ),
-  AppMode = c(
-    "SF",
-    "SF",
-    "SF",
-    "SF",
-    "F"
-  ),
-  stringsAsFactors = FALSE
-) %>%
+
+
+# Strategic treatments from the harmonized scientific engine
+
+economic_key_treatments <-
+  scientific_engine$tratamentos_estrategicos %>%
   mutate(
+
+    AppMode = as.character(AppMode),
+
     Treatment = paste0(
-      format(Zn, trim = TRUE, scientific = FALSE),
+      format(
+        Zn,
+        trim = TRUE,
+        scientific = FALSE
+      ),
       " Zn + ",
-      format(Fe, trim = TRUE, scientific = FALSE),
+      format(
+        Fe,
+        trim = TRUE,
+        scientific = FALSE
+      ),
       " Fe + ",
       AppMode
     )
   )
 
+
 # Internal consistency checks
 stopifnot(
   nrow(pareto_plot_data) == 48,
   nrow(economic_robustness) == 144,
-  nrow(economic_key_treatments) == 5
+  nrow(economic_key_treatments) == 6
 )
 
 # ------------------------------------------------------------
@@ -557,83 +682,158 @@ scenario_labels <- c(
 # 3. MODEL RELIABILITY DATA
 # ------------------------------------------------------------
 
-plot_level_performance <- data.frame(
-  Outcome = c(
-    "Grain yield",
-    "Grain Zn",
-    "Grain Fe"
-  ),
-  Model = c(
-    "ANN ensemble",
-    "Random Forest",
-    "Random Forest"
-  ),
-  RMSE = c(
-    14.13,
-    25.09,
-    27.22
-  ),
-  MAE = c(
-    11.64,
-    19.44,
-    20.88
-  ),
-  R2 = c(
-    0.9900,
-    0.108,
-    -0.023
-  ),
-  Pearson_r = c(
-    0.9950,
-    0.407,
-    0.268
-  ),
-  Spearman_rho = c(
-    0.9928,
-    0.422,
-    0.284
-  ),
-  check.names = FALSE
+
+
+# ============================================================
+# HARMONIZED MODEL PERFORMANCE - ML-068
+# ============================================================
+
+calculate_predictive_metrics <- function(
+    observed,
+    predicted,
+    outcome,
+    model) {
+
+  stopifnot(
+    length(observed) == length(predicted),
+    all(is.finite(observed)),
+    all(is.finite(predicted))
+  )
+
+  data.frame(
+
+    Outcome = outcome,
+
+    Model = model,
+
+    RMSE = sqrt(
+      mean((observed - predicted)^2)
+    ),
+
+    MAE = mean(
+      abs(observed - predicted)
+    ),
+
+    R2 = 1 -
+      sum((observed - predicted)^2) /
+      sum((observed - mean(observed))^2),
+
+    Pearson_r = cor(
+      observed,
+      predicted,
+      method = "pearson"
+    ),
+
+    Spearman_rho = cor(
+      observed,
+      predicted,
+      method = "spearman"
+    ),
+
+    check.names = FALSE
+  )
+}
+
+predictions_lobo <-
+  scientific_engine$predicoes_lobo
+
+stopifnot(
+
+  nrow(predictions_lobo) == 192,
+
+  all(
+    c(
+      "Block",
+      "AppMode",
+      "Zn",
+      "Fe",
+      "Yield",
+      "Zn_mgkg",
+      "Fe_mgkg",
+      "Pred_Yield_ANN",
+      "Pred_Zn_RF",
+      "Pred_Fe_RF"
+    ) %in% names(predictions_lobo)
+  )
 )
 
-treatment_level_performance <- data.frame(
-  Outcome = c(
-    "Grain yield",
-    "Grain Zn",
-    "Grain Fe"
-  ),
-  Model = c(
-    "ANN ensemble",
-    "Random Forest",
-    "Random Forest"
-  ),
-  RMSE = c(
-    4.60,
-    3.55,
-    3.18
-  ),
-  MAE = c(
-    3.28,
-    3.00,
-    2.48
-  ),
-  R2 = c(
-    0.99894,
-    0.961,
-    0.961
-  ),
-  Pearson_r = c(
-    0.99948,
-    0.983,
-    0.984
-  ),
-  Spearman_rho = c(
-    0.99946,
-    0.980,
-    0.982
-  ),
-  check.names = FALSE
+build_performance_table <- function(data) {
+
+  rbind(
+
+    calculate_predictive_metrics(
+      data$Yield,
+      data$Pred_Yield_ANN,
+      "Grain yield",
+      "ANN ensemble"
+    ),
+
+    calculate_predictive_metrics(
+      data$Zn_mgkg,
+      data$Pred_Zn_RF,
+      "Grain Zn",
+      "Random Forest"
+    ),
+
+    calculate_predictive_metrics(
+      data$Fe_mgkg,
+      data$Pred_Fe_RF,
+      "Grain Fe",
+      "Random Forest"
+    )
+  )
+}
+
+# Plot-level internal validation
+
+plot_level_performance <-
+  build_performance_table(
+    predictions_lobo
+  )
+
+# Treatment-level aggregation of LOBO predictions
+
+predictions_treatment <- aggregate(
+
+  predictions_lobo[c(
+    "Yield",
+    "Zn_mgkg",
+    "Fe_mgkg",
+    "Pred_Yield_ANN",
+    "Pred_Zn_RF",
+    "Pred_Fe_RF"
+  )],
+
+  by = predictions_lobo[c(
+    "AppMode",
+    "Zn",
+    "Fe"
+  )],
+
+  FUN = mean
 )
+
+stopifnot(
+  nrow(predictions_treatment) == 48
+)
+
+treatment_level_performance <-
+  build_performance_table(
+    predictions_treatment
+  )
+
+# Consolidated performance including treatment-mean benchmark
+
+benchmark_performance <-
+  scientific_engine$desempenho_modelos
+
+stopifnot(
+  nrow(plot_level_performance) == 3,
+  nrow(treatment_level_performance) == 3,
+  nrow(benchmark_performance) == 9
+)
+
+
 
 # ------------------------------------------------------------
 # 4. USER INTERFACE
@@ -714,7 +914,7 @@ ui <- fluidPage(
       h1("Cowpea Zn-Fe Decision Support Framework"),
 
       p(
-        "Evidence-based recommendations for iron and zinc biofortification of cowpea"
+        "Experimental decision-support analysis for iron and zinc biofortification of cowpea"
       )
     )
   ),
@@ -738,6 +938,29 @@ ui <- fluidPage(
         choices = scenario_labels,
         selected = "Baseline"
       ),
+
+      radioButtons(
+        inputId = "economic_accounting",
+        label = "Economic accounting model",
+        choices = c(
+          "Reference accounting" = "Reference",
+          "Cumulative application accounting" = "Cumulative"
+        ),
+        selected = "Reference"
+      ),
+
+      helpText(
+        paste(
+          "Reference accounting preserves the historical economic assumptions.",
+          "Cumulative accounting is a conditional sensitivity analysis",
+          "based on the reported application frequencies."
+        )
+      ),
+
+      helpText(
+        "Experimental research prototype. Not validated for operational fertilizer recommendations."
+      ),
+
 
       tags$details(
         tags$summary(icon("dollar-sign"), " Local Economic Parameters"),
@@ -787,7 +1010,7 @@ ui <- fluidPage(
 
       actionButton(
         inputId = "generate",
-        label = tagList(icon("magic"), " Generate recommendation"),
+        label = tagList(icon("magic"), " Generate experimental analysis"),
         class = "btn-primary",
         width = "100%"
       ),
@@ -1058,7 +1281,7 @@ ui <- fluidPage(
 
             p(
               class = "home-footer-note",
-              "Cowpea Zn–Fe Decision Support Framework | Prototype V1.5"
+              "Cowpea Zn–Fe Decision Support Framework | Experimental Prototype V2.1"
             )
           )
         ),
@@ -1154,13 +1377,14 @@ ui <- fluidPage(
             h4("Strategic treatment selection"),
             p(
               paste(
-                "Five treatments were selected to represent distinct decision-making priorities:",
-                "maximum predicted grain yield and baseline net profit;",
+                "Six treatments represent distinct decision-making priorities:",
+                "maximum predicted grain yield and reference net profit;",
                 "maximum grain Zn concentration;",
                 "maximum grain Fe concentration;",
-                "the balanced four-objective recommendation;",
-                "and maximum net profit under unfavorable economic conditions.",
-                "These five strategic treatments were identified using the original framework assumptions. ",
+                "the reference balanced compromise;",
+                "the cumulative balanced compromise;",
+                "and maximum cumulative net profit.",
+                "These six treatments are derived from the harmonized scientific framework.",
                 "Their economic performance is recalculated using the user-specified prices and costs; ",
                 "their Pareto status may change under alternative economic assumptions."
               )
@@ -1232,6 +1456,28 @@ ui <- fluidPage(
           h4("Treatment-level recovery"),
 
           div(class = "model-reliability-table", tableOutput("treatment_level_table")),
+
+            h4("Comparison with the treatment-mean benchmark"),
+            p(
+              "Plot-level leave-one-block-out evaluation (192 observations)."
+            ),
+            tableOutput("benchmark_comparison_table"),
+            p(
+              paste(
+                "The benchmark predicts each held-out plot using the mean",
+                "of the corresponding treatment in the three training blocks.",
+                "Random Forest reduces RMSE for grain Zn and Fe, whereas",
+                "the treatment-mean benchmark slightly outperforms the ANN",
+                "for grain yield."
+              )
+            ),
+            p(
+              paste(
+                "These results represent internal validation within the",
+                "experimental treatment domain and do not establish",
+                "performance in independent environments."
+              )
+            ),
 
           br(),
 
@@ -1493,7 +1739,7 @@ ui <- fluidPage(
 
             p(
               class = "home-footer-note",
-              "Cowpea Zn–Fe Decision Support Framework | Prototype V1.5"
+              "Cowpea Zn–Fe Decision Support Framework | Experimental Prototype V2.1"
             )
           )
         )
@@ -1844,7 +2090,8 @@ server <- function(input, output, session) {
         baseline_cost_local = input$local_baseline_cost,
         cost_s = input$local_cost_s,
         cost_f = input$local_cost_f,
-        cost_sf = input$local_cost_sf
+        cost_sf = input$local_cost_sf,
+        accounting = input$economic_accounting
       )
     },
     ignoreInit = TRUE
@@ -1878,14 +2125,17 @@ server <- function(input, output, session) {
 
     tagList(
 
-      h3("Recommended management"),
+      h3("Selected experimental treatment"),
 
       p(
         strong("Decision objective: "),
         rec$Objective,
         tags$br(),
         strong("Economic scenario: "),
-        rec$Scenario
+        rec$Scenario,
+        tags$br(),
+        strong("Economic accounting: "),
+        rec$Economic_Accounting
       ),
 
       # ------------------------------------------------------
@@ -1894,7 +2144,7 @@ server <- function(input, output, session) {
 
       wellPanel(
 
-        h4("1. Management"),
+        h4("1. Experimental treatment"),
 
         fluidRow(
 
@@ -1906,7 +2156,7 @@ server <- function(input, output, session) {
 
               div(
                 class = "indicator-label",
-                "Zn rate"
+                "Nominal Zn product rate"
               ),
 
               tags$span(
@@ -1927,7 +2177,7 @@ server <- function(input, output, session) {
 
               div(
                 class = "indicator-label",
-                "Fe rate"
+                "Nominal Fe product rate"
               ),
 
               tags$span(
@@ -1964,61 +2214,50 @@ server <- function(input, output, session) {
       # EXPERIMENTAL APPLICATION GUIDELINES
       # ------------------------------------------------------
 
+
       wellPanel(
-        h4("Application guidelines"),
 
-        if (rec$Application_Mode %in% c("S", "SF")) {
-          p(
-            strong("Soil application: "),
-            "Apply the full prescribed Zn and Fe rates in planting ",
-            "furrows at sowing, for nutrients with non-zero rates."
-          )
-        },
-
-        if (rec$Application_Mode %in% c("F", "SF")) {
-          tagList(
-            p(
-              strong("Foliar solution: "),
-              paste(
-                c(
-                  if (rec$Zn_kg_ha > 0)
-                    "Zinc sulfate monohydrate (ZnSO4.H2O): 5 g/L of product",
-                  if (rec$Fe_kg_ha > 0)
-                    "Fe-EDTA: 1 g/L of product"
-                ),
-                collapse = "; "
-              )
-            ),
-            p(
-              strong("Application timing: "),
-              "Two foliar sprays at 40 and 45 days after planting, ",
-              "during flowering."
-            ),
-            p(
-              strong("Application technique: "),
-              "Spray in the late afternoon until leaves are uniformly ",
-              "wetted, without runoff."
-            )
-          )
-        },
-
-        if (rec$Application_Mode == "SF") {
-          p(
-            strong("Combined soil + foliar application: "),
-            "The full prescribed soil dose is applied at sowing. ",
-            "Two additional foliar sprays are subsequently applied. ",
-            "This is not a 50/50 split between soil and foliar routes."
-          )
-        },
+        h4("Experimental application context"),
 
         p(
+
+          paste(
+
+            "Treatment rates correspond to the nominal fertilizer",
+
+            "product levels represented in the experimental design.",
+
+            "The framework supports comparative evaluation of",
+
+            "experimentally tested management alternatives."
+          )
+        ),
+
+        p(
+
+          strong("Fertilizer sources: "),
+
+          "Zinc sulfate monohydrate and Fe-EDTA."
+        ),
+
+        p(
+
+          strong("Application mode: "),
+
+          mode_name
+        ),
+
+        p(
+
           class = "text-muted",
-          em(
-            "These guidelines describe the Namacurra field experiment. ",
-            "Foliar spray volume was not quantified per hectare; ",
-            "therefore, total foliar nutrient mass cannot be inferred. ",
-            "Adaptation to other soils, weather conditions or crop ",
-            "development stages requires further validation."
+
+          paste(
+
+            "The selected treatment represents an experimental",
+
+            "management alternative rather than an operational",
+
+            "fertilizer prescription."
           )
         )
       ),
@@ -2106,6 +2345,149 @@ server <- function(input, output, session) {
 
         h4("3. Economic outcome"),
 
+
+        tags$details(
+
+          tags$summary(
+            "Economic accounting assumptions"
+          ),
+
+          p(
+
+            strong("Reference accounting: "),
+
+            paste(
+
+              "Historical fertilizer cost assumptions are retained",
+
+              "for comparison with the published economic analysis.",
+
+              "Nominal fertilizer quantities are costed once."
+            )
+          ),
+
+          p(
+
+            strong("Cumulative accounting: "),
+
+            paste(
+
+              "A conditional sensitivity analysis accounts for",
+
+              "reported application frequencies: one for soil,",
+
+              "two for foliar and three for combined application.",
+
+              "Mode-specific application costs are retained."
+            )
+          ),
+
+          p(
+
+            paste(
+
+              "The historical and cumulative accounting models",
+
+              "represent different economic assumptions.",
+
+              "The cumulative quantities below are conditional",
+
+              "estimates, not independently verified field records."
+            )
+          ),
+
+          local({
+
+            frequency <- unname(
+
+              scientific_config$application_frequency[
+
+                as.character(rec$Application_Mode)
+              ]
+            )
+
+            zn_product <-
+              rec$Zn_kg_ha * frequency
+
+            fe_product <-
+              rec$Fe_kg_ha * frequency
+
+            zn_elemental <-
+
+              zn_product *
+
+              scientific_config$zn_elemental_fraction
+
+            fe_elemental <-
+
+              fe_product *
+
+              scientific_config$fe_elemental_fraction
+
+            tags$table(
+
+              class = "table table-bordered",
+
+              tags$thead(
+
+                tags$tr(
+
+                  tags$th("Fertilizer"),
+
+                  tags$th("Nominal product (kg/ha)"),
+
+                  tags$th("Conditional cumulative product (kg/ha)"),
+
+                  tags$th("Conditional elemental total (kg/ha)")
+                )
+              ),
+
+              tags$tbody(
+
+                tags$tr(
+
+                  tags$td("Zn fertilizer"),
+
+                  tags$td(sprintf("%.2f", rec$Zn_kg_ha)),
+
+                  tags$td(sprintf("%.2f", zn_product)),
+
+                  tags$td(sprintf("%.2f", zn_elemental))
+                ),
+
+                tags$tr(
+
+                  tags$td("Fe fertilizer"),
+
+                  tags$td(sprintf("%.2f", rec$Fe_kg_ha)),
+
+                  tags$td(sprintf("%.2f", fe_product)),
+
+                  tags$td(sprintf("%.2f", fe_elemental))
+                )
+              )
+            )
+          }),
+
+          p(
+
+            class = "text-muted",
+
+            paste(
+
+              "Elemental conversions assume fertilizer contents",
+
+              "of 35% Zn and 13% Fe. Application records and",
+
+              "spray volumes require documentary confirmation.",
+
+              "These estimates are not operational prescriptions."
+            )
+          )
+        ),
+
+        br(),
+
         fluidRow(
 
           column(
@@ -2163,7 +2545,7 @@ server <- function(input, output, session) {
         p(
           paste(
             "Observed treatment means and empirical 95% confidence intervals",
-            "from the four experimental replicates are shown below."
+            "from the four experimental replicates are shown below. These are descriptive confidence intervals for treatment means, not model prediction intervals."
           )
         ),
 
@@ -2281,7 +2663,7 @@ server <- function(input, output, session) {
           strong(
             if (isTRUE(rec$Within_Experimental_Domain)) {
 
-              "SUPPORTED — experimentally represented treatment"
+              "WITHIN EXPERIMENTAL DOMAIN"
 
             } else {
 
@@ -2305,7 +2687,7 @@ server <- function(input, output, session) {
             "location, one growing season and one cowpea genotype.",
             "Recommendations are restricted to the 48 experimentally tested",
             "Zn × Fe × application-mode combinations and should not be interpreted",
-            "as externally validated farmer recommendations."
+            "as externally validated farmer recommendations. Mineral-data provenance, cumulative application records and full ANN training reproducibility remain subject to verification."
           )
         )
       )
@@ -2582,7 +2964,8 @@ server <- function(input, output, session) {
           "#C49A32",
           "#3E8066",
           "#B66A38",
-          "#587A9A"
+          "#587A9A",
+          "#8B5E83"
         )
       ) +
 
@@ -2606,6 +2989,51 @@ server <- function(input, output, session) {
   # ----------------------------------------------------------
   # 5.5 MODEL RELIABILITY TABLES
   # ----------------------------------------------------------
+
+
+
+  # ML-071 - Plot-level benchmark comparison
+
+  output$benchmark_comparison_table <- renderTable({
+
+    benchmark_performance %>%
+
+      filter(
+        Evaluation_Level == "Plot"
+      ) %>%
+
+      transmute(
+
+        Outcome = Target,
+
+        Model = Model,
+
+        N = N,
+
+        `R²` = sprintf(
+          "%.3f",
+          R2
+        ),
+
+        RMSE = sprintf(
+          "%.2f",
+          RMSE
+        ),
+
+        MAE = sprintf(
+          "%.2f",
+          MAE
+        )
+      )
+
+  },
+
+  striped = TRUE,
+
+  bordered = TRUE,
+
+  spacing = "m")
+
 
   output$plot_level_table <- renderTable({
 
