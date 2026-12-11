@@ -1,4 +1,14 @@
-﻿# Cowpea Zn-Fe Machine-Learning Decision-Support Framework
+> **Historical documentation - 4 November 2026**
+>
+> This document describes an earlier analytical framework.
+> Its datasets, model metrics and recommendations predate
+> the V2.2 scientific harmonization.
+> These results are retained for historical traceability
+> and must not be interpreted as validation of V2.2.
+>
+> For current results, see the [V2.2 README](../README.md).
+
+# Cowpea Zn-Fe Machine-Learning Decision-Support Framework
 
 ## 1. Overview
 

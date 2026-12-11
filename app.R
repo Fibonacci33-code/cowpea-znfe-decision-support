@@ -1,6 +1,6 @@
 # ============================================================
 # COWPEA Zn-Fe DECISION SUPPORT FRAMEWORK
-# Experimental Prototype V2.1
+# Experimental Prototype V2.2
 # ============================================================
 
 library(shiny)
@@ -10,20 +10,23 @@ library(ranger)
 library(nnet)
 
 # ------------------------------------------------------------
-# 1. LOAD FROZEN ANALYTICAL ENGINE V1.0
+# 1. LOAD HARMONIZED ANALYTICAL ENGINE V2.2
 # ------------------------------------------------------------
 
 
 # ============================================================
-# HARMONIZED SCIENTIFIC ENGINE - V2.1
+# HARMONIZED SCIENTIFIC ENGINE - V2.2
 # Transitional integration: not ready for deployment
 # ============================================================
 source("scientific_engine.R", local = TRUE)
 
+# Validated multi-objective weight engine
+source("weight_engine.R", local = TRUE)
+
 stopifnot(nrow(dados_decisao) == 192)
 stopifnot(nrow(grid_decisao) == 48)
-stopifnot(nrow(model_performance) == 9)
-stopifnot(nrow(economic_key_treatments) == 6)
+stopifnot(nrow(model_performance) == 12)
+stopifnot(nrow(economic_key_treatments) == 5)
 
 
 # ------------------------------------------------------------
@@ -176,7 +179,7 @@ if (!exists("dados_decisao")) {
   } else {
 
     stop(
-      "Neither 'dados_decisao' nor 'dados_real' was found in ML_framework_V1.0.RData."
+      "Required experimental data objects were not found in the harmonized analytical framework V2.2."
     )
   }
 }
@@ -584,8 +587,31 @@ calculate_local_economics <- function(
   result$Scenario_Distance <-
     result$Dist_Ideal_4_scenario
 
-  result$Scenario_Rank <-
+
+  result$Scenario_Pareto_Rank <-
     result$Rank_4obj_scenario
+
+  result$Scenario_Global_Rank <-
+    NA_integer_
+
+  for (scenario in unique(result$Scenario)) {
+
+    idx <- which(result$Scenario == scenario)
+
+    ordered_global <- idx[order(
+      result$Dist_Ideal_4_scenario[idx],
+      as.character(result$AppMode[idx]),
+      result$Zn[idx],
+      result$Fe[idx]
+    )]
+
+    result$Scenario_Global_Rank[ordered_global] <-
+      seq_along(ordered_global)
+  }
+
+  result$Scenario_Rank <-
+    result$Scenario_Global_Rank
+
 
   result
 }
@@ -647,7 +673,7 @@ economic_key_treatments <-
 stopifnot(
   nrow(pareto_plot_data) == 48,
   nrow(economic_robustness) == 144,
-  nrow(economic_key_treatments) == 6
+  nrow(economic_key_treatments) == 5
 )
 
 # ------------------------------------------------------------
@@ -830,7 +856,7 @@ benchmark_performance <-
 stopifnot(
   nrow(plot_level_performance) == 3,
   nrow(treatment_level_performance) == 3,
-  nrow(benchmark_performance) == 9
+  nrow(benchmark_performance) == 12
 )
 
 
@@ -924,6 +950,23 @@ ui <- fluidPage(
     sidebarPanel(
 
       h4("Decision settings"),
+
+      tags$details(
+        tags$summary(icon("sliders-h"), " Objective Preferences"),
+        p("Set the relative importance of the four objectives."),
+        sliderInput("weight_yield", "Grain yield",
+                    min = 0, max = 100, value = 25, step = 5),
+        sliderInput("weight_zn", "Grain zinc",
+                    min = 0, max = 100, value = 25, step = 5),
+        sliderInput("weight_fe", "Grain iron",
+                    min = 0, max = 100, value = 25, step = 5),
+        sliderInput("weight_profit", "Net profit",
+                    min = 0, max = 100, value = 25, step = 5),
+        actionButton("reset_weights", "Reset to equal weights"),
+        uiOutput("normalized_weights_ui"),
+        helpText("Preferences affect the personalized compromise only.")
+      ),
+
 
       selectInput(
         inputId = "objective",
@@ -1281,7 +1324,7 @@ ui <- fluidPage(
 
             p(
               class = "home-footer-note",
-              "Cowpea Zn–Fe Decision Support Framework | Experimental Prototype V2.1"
+              "Cowpea Zn–Fe Decision Support Framework | Experimental Prototype V2.2"
             )
           )
         ),
@@ -1367,6 +1410,41 @@ ui <- fluidPage(
         # ======================================================
 
         tabPanel(
+          title = "Decision robustness",
+          br(),
+          h3("Multi-objective preferences and decision robustness"),
+          div(
+            class = "scientific-card",
+            h4("Personalized compromise"),
+            p("Uses the generated economic analysis and selected scenario."),
+            div(class = "weight-responsive-table", tableOutput("weighted_decision_table")),
+            helpText("Preferences update the personalized analysis. Generate the experimental analysis after changing economic parameters.")
+          ),
+          br(),
+          div(
+            class = "scientific-card",
+            h4("Scientific weight-space robustness"),
+            p("Archived results under the six predefined economic contexts."),
+            uiOutput("weight_global_summary"),
+            plotOutput("weight_context_plot", height = "400px"),
+            div(class = "weight-responsive-table", tableOutput("weight_context_table"))
+          ),
+          br(),
+          div(
+            class = "scientific-card",
+            h4("Treatment selection frequency"),
+            plotOutput("weight_frequency_plot", height = "380px"),
+            div(class = "weight-responsive-table", tableOutput("weight_frequency_table"))
+          ),
+          br(),
+          div(
+            class = "scientific-card",
+            h4("Scientific interpretation and limitations"),
+            uiOutput("weight_interpretation_limits")
+          )
+        ),
+
+        tabPanel(
           title = "Economic robustness",
 
           br(),
@@ -1377,14 +1455,14 @@ ui <- fluidPage(
             h4("Strategic treatment selection"),
             p(
               paste(
-                "Six treatments represent distinct decision-making priorities:",
+                "Five treatments represent distinct decision-making priorities:",
                 "maximum predicted grain yield and reference net profit;",
                 "maximum grain Zn concentration;",
                 "maximum grain Fe concentration;",
                 "the reference balanced compromise;",
                 "the cumulative balanced compromise;",
                 "and maximum cumulative net profit.",
-                "These six treatments are derived from the harmonized scientific framework.",
+                "These five treatments are derived from the harmonized scientific framework.",
                 "Their economic performance is recalculated using the user-specified prices and costs; ",
                 "their Pareto status may change under alternative economic assumptions."
               )
@@ -1421,11 +1499,11 @@ ui <- fluidPage(
 
           p(
             paste(
-              "Model reliability is summarized at two complementary levels.",
-              "Plot-level grouped out-of-fold performance evaluates prediction",
-              "for individual experimental observations, whereas treatment-level",
-              "recovery evaluates how well the models recover mean responses",
-              "across the 48 experimentally represented management combinations."
+              "Model evaluation is summarized in three complementary categories.",
+              "Plot-level LOBO evaluates grouped out-of-fold predictions for individual experimental observations.",
+              "Aggregated LOBO evaluates treatment-level means derived from out-of-fold predictions.",
+              "Final model agreement describes correspondence between final predictions and observed treatment means.",
+              "Final model agreement is not independent predictive validation."
             )
           ),
 
@@ -1739,7 +1817,7 @@ ui <- fluidPage(
 
             p(
               class = "home-footer-note",
-              "Cowpea Zn–Fe Decision Support Framework | Experimental Prototype V2.1"
+              "Cowpea Zn–Fe Decision Support Framework | Experimental Prototype V2.2"
             )
           )
         )
@@ -1753,6 +1831,213 @@ ui <- fluidPage(
 # ------------------------------------------------------------
 
 server <- function(input, output, session) {
+
+  # Multi-objective preference controls
+
+  preference_weights <- reactive({
+    w <- c(
+      Yield = input$weight_yield,
+      Zinc = input$weight_zn,
+      Iron = input$weight_fe,
+      Profit = input$weight_profit
+    )
+    validate(need(
+      length(w) == 4 && all(is.finite(w)) &&
+        all(w >= 0) && sum(w) > 0,
+      "At least one objective must have a positive weight."
+    ))
+    normalize_objective_weights(w)
+  })
+
+  observeEvent(input$reset_weights, {
+    updateSliderInput(session, "weight_yield", value = 25)
+    updateSliderInput(session, "weight_zn", value = 25)
+    updateSliderInput(session, "weight_fe", value = 25)
+    updateSliderInput(session, "weight_profit", value = 25)
+  })
+
+  output$normalized_weights_ui <- renderUI({
+    w <- preference_weights()
+    tags$div(
+      tags$strong("Normalized weights"),
+      tags$ul(lapply(seq_along(w), function(i) {
+        tags$li(sprintf(
+          "%s: %.1f%%", names(w)[i], 100 * w[i]
+        ))
+      }))
+    )
+  })
+
+  weighted_decision <- reactive({
+    req(input$scenario)
+    dados <- economic_results()
+    dados <- dados[
+      dados$Scenario == input$scenario,
+      , drop = FALSE
+    ]
+    req(nrow(dados) == 48)
+    res <- calculate_weighted_decision(
+      dados, preference_weights()
+    )
+    res <- res[res$Scenario_Pareto, , drop = FALSE]
+    req(nrow(res) > 0)
+    res[which.min(res$Weighted_Global_Rank), , drop = FALSE]
+  })
+
+  output$weighted_decision_table <- renderTable({
+    x <- weighted_decision()
+    w <- preference_weights()
+    data.frame(
+      Indicator = c(
+        "Economic accounting", "Economic scenario",
+        "Application mode", "Zn rate (kg/ha)",
+        "Fe rate (kg/ha)", "Predicted yield (kg/ha)",
+        "Predicted grain Zn (mg/kg)",
+        "Predicted grain Fe (mg/kg)",
+        "Net profit (USD/ha)",
+        "Weighted distance to ideal",
+        "Pareto efficient", "Objective weights (%)"
+      ),
+      Value = c(
+        as.character(x$Economic_Model),
+        as.character(x$Scenario),
+        as.character(x$AppMode),
+        x$Zn, x$Fe,
+        round(x$Pred_Yield, 2),
+        round(x$Pred_Zn_mgkg, 2),
+        round(x$Pred_Fe_mgkg, 2),
+        round(x$Scenario_Net_Profit, 2),
+        round(x$Weighted_Distance, 6),
+        "Yes",
+        paste(round(100 * w, 1), collapse = " / ")
+      )
+    )
+  }, striped = TRUE, bordered = TRUE)
+
+  output$weight_global_summary <- renderUI({
+    x <- weight_robustness$Global_Robustness
+    labels <- c(
+      "Weight configurations",
+      "Economic contexts",
+      "Weight-context decisions",
+      "SF-15-15 selections",
+      "Global robustness",
+      "Interior robustness"
+    )
+    values <- c(
+      format(1771, big.mark = ","),
+      "6",
+      format(x$Total_Weight_Context_Combinations, big.mark = ","),
+      format(x$SF15_15_Selections, big.mark = ","),
+      sprintf("%.2f%%", x$Overall_Robustness_Percent),
+      sprintf("%.2f%%", x$Interior_Robustness_Percent)
+    )
+    div(class = "weight-metrics-grid",
+      lapply(seq_along(labels), function(i) {
+        div(class = "weight-metric-card",
+          div(class = "weight-metric-value", values[i]),
+          div(class = "weight-metric-label", labels[i])
+        )
+      })
+    )
+  })
+
+  output$weight_context_table <- renderTable({
+    x <- weight_robustness$Context_Robustness
+    x <- x[order(
+      match(x$Scenario, c("Unfavorable", "Baseline", "Favorable")),
+      match(x$Economic_Model, c("Reference", "Cumulative"))
+    ), ]
+    data.frame(
+      Accounting = x$Economic_Model,
+      Scenario = x$Scenario,
+      "SF-15-15 selections" = as.integer(x$SF15_15_Selections),
+      "Weight profiles" = as.integer(x$Total_Weight_Profiles),
+      Alternatives = as.integer(x$Alternative_Selections),
+      "Robustness (%)" = sprintf("%.2f", x$Robustness_Percent),
+      check.names = FALSE
+    )
+  }, striped = TRUE, width = "100%")
+
+  output$weight_context_plot <- renderPlot({
+    x <- weight_robustness$Context_Robustness
+    x$Scenario <- factor(x$Scenario, levels = c(
+      "Unfavorable", "Baseline", "Favorable"))
+    x$Economic_Model <- factor(x$Economic_Model,
+      levels = c("Reference", "Cumulative"))
+    ggplot2::ggplot(x, ggplot2::aes(
+      x = Scenario, y = Robustness_Percent,
+      fill = Economic_Model
+    )) +
+      ggplot2::geom_col(
+        position = ggplot2::position_dodge(0.75),
+        width = 0.65) +
+      ggplot2::geom_text(
+        ggplot2::aes(label = sprintf("%.2f%%", Robustness_Percent)),
+        position = ggplot2::position_dodge(0.75),
+        vjust = -0.5, size = 3.4) +
+      ggplot2::scale_y_continuous(
+        breaks = seq(0, 100, 25),
+        limits = c(0, 110)) +
+      ggplot2::scale_fill_manual(values = c(
+        Reference = "#164B35",
+        Cumulative = "#C5A044")) +
+      ggplot2::labs(
+        x = NULL,
+        y = "SF-15-15 selection frequency (%)",
+        fill = "Accounting") +
+      ggplot2::theme_minimal(base_size = 12) +
+      ggplot2::theme(
+        legend.position = "bottom",
+        panel.grid.major.x = ggplot2::element_blank(),
+        panel.grid.minor = ggplot2::element_blank())
+  })
+
+  output$weight_frequency_table <- renderTable({
+    x <- weight_robustness$Global_Selection_Frequency
+    x <- x[order(-x$Selections), ]
+    data.frame(
+      Treatment = gsub("|", "-", x$Treatment_ID, fixed = TRUE),
+      Mode = x$AppMode,
+      "Zn (kg/ha)" = x$Zn,
+      "Fe (kg/ha)" = x$Fe,
+      Selections = as.integer(x$Selections),
+      "Frequency (%)" = sprintf("%.2f", x$Selection_Percent),
+      check.names = FALSE
+    )
+  }, striped = TRUE, width = "100%")
+
+  output$weight_frequency_plot <- renderPlot({
+    x <- weight_robustness$Global_Selection_Frequency
+    x$Treatment <- gsub("|", "-", x$Treatment_ID, fixed = TRUE)
+    ggplot2::ggplot(x, ggplot2::aes(
+      x = reorder(Treatment, Selection_Percent),
+      y = Selection_Percent
+    )) +
+      ggplot2::geom_col(fill = "#164B35", width = 0.65) +
+      ggplot2::geom_text(
+        ggplot2::aes(label = sprintf("%.2f%%", Selection_Percent)),
+        hjust = -0.15, size = 3.5) +
+      ggplot2::scale_y_continuous(
+        breaks = seq(0, 100, 25),
+        limits = c(0, 108)) +
+      ggplot2::coord_flip() +
+      ggplot2::labs(
+        x = "Treatment",
+        y = "Selection frequency (%)") +
+      ggplot2::theme_minimal(base_size = 12) +
+      ggplot2::theme(
+        panel.grid.major.y = ggplot2::element_blank(),
+        panel.grid.minor = ggplot2::element_blank())
+  })
+
+  output$weight_interpretation_limits <- renderUI({
+    tags$ul(lapply(
+      weight_robustness$Interpretation_Limits,
+      function(x) tags$li(x)
+    ))
+  })
+
   # ----------------------------------------------------------
   # ----------------------------------------------------------
   # 5.0A LOCAL SOIL ASSESSMENT (DESCRIPTIVE ONLY)
@@ -2907,18 +3192,11 @@ server <- function(input, output, session) {
     req(recommendation())
 
     plot_econ <- economic_results() %>%
-      mutate(
-        Treatment = paste0(
-          format(Zn, trim = TRUE, scientific = FALSE),
-          " Zn + ",
-          format(Fe, trim = TRUE, scientific = FALSE),
-          " Fe + ",
-          AppMode
-        )
-      ) %>%
-      filter(
-        Treatment %in%
-          economic_key_treatments$Treatment
+      select(-any_of('Treatment')) %>%
+      inner_join(
+        economic_key_treatments %>%
+          select(AppMode, Zn, Fe, Treatment),
+        by = c('AppMode', 'Zn', 'Fe')
       ) %>%
       mutate(
 
@@ -2999,7 +3277,7 @@ server <- function(input, output, session) {
     benchmark_performance %>%
 
       filter(
-        Evaluation_Level == "Plot"
+        Evaluation_Level == "Plot-level LOBO"
       ) %>%
 
       transmute(

@@ -894,3 +894,65 @@ a:hover {
 .well details > summary::after {
   margin-left: auto;
 }
+
+/* AUD-IV-016B: DECISION ROBUSTNESS */
+.weight-metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin: 20px 0 28px;
+}
+.weight-metric-card {
+  background: #FFFFFF;
+  border: 1px solid #DFE8DF;
+  border-top: 4px solid #C5A044;
+  border-radius: 12px;
+  padding: 20px 14px;
+  text-align: center;
+}
+.weight-metric-value {
+  color: #164B35;
+  font-size: 29px;
+  font-weight: 800;
+  line-height: 1.3;
+}
+.weight-metric-label {
+  color: #65766C;
+  font-size: 13px;
+  font-weight: 600;
+  margin-top: 8px;
+}
+.weight-responsive-table {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  margin: 16px 0;
+  border-radius: 9px;
+}
+.weight-responsive-table table {
+  width: 100%;
+  font-size: 14px;
+}
+.weight-responsive-table thead th {
+  background: #164B35;
+  color: #FFFFFF;
+  white-space: normal;
+  padding: 12px;
+}
+.weight-responsive-table tbody td {
+  padding: 10px 12px;
+  vertical-align: middle;
+}
+.weight-responsive-table tbody tr:nth-child(even) td {
+  background: #F0F6F1;
+}
+@media (max-width: 900px) {
+  .weight-metrics-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 480px) {
+  .weight-metrics-grid {
+    grid-template-columns: 1fr;
+  }
+}

@@ -2,11 +2,11 @@
 
 # ============================================================
 # COWPEA Zn-Fe DECISION SUPPORT FRAMEWORK
-# Scientific integration layer - Prototype V2.1
+# Scientific integration layer - Prototype V2.2
 # ============================================================
 
 scientific_engine <- readRDS(
-  "ML_framework_V2.1_HARMONIZADO.rds"
+  "ML_framework_V2.2_HARMONIZADO.rds"
 )
 
 scientific_config <- scientific_engine$configuracao
@@ -74,7 +74,7 @@ get_economic_data <- function(
     dados$Scenario_Distance
 
   dados$Rank_4obj_scenario <-
-    dados$Scenario_Rank
+    dados$Scenario_Pareto_Rank
 
   dados
 }
@@ -126,11 +126,11 @@ stopifnot(
 
   nrow(grid_decisao) == 48,
 
-  nrow(economic_key_treatments) == 6,
+  nrow(economic_key_treatments) == 5,
 
   nrow(experimental_uncertainty) == 48,
 
-  nrow(model_performance) == 9,
+  nrow(model_performance) == 12,
 
   nrow(get_economic_data("Reference")) == 144,
 
@@ -301,7 +301,7 @@ stopifnot(
 
   nrow(sensibilidade_economica) == 144,
 
-  sum(grid_economico$Pareto_4obj) == 17,
+  sum(grid_economico$Pareto_4obj) == 1,
 
   !anyNA(grid_economico),
 

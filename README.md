@@ -1,16 +1,17 @@
 # Cowpea Zn-Fe Decision Support Framework
 
-## Version 2.1 - Experimental Research Prototype
+## Version 2.2 - Experimental Research Prototype
 
 ### 1. Overview
 
 A machine-learning decision-support framework for
-multi-objective Zn-Fe agronomic biofortification of
-cowpea (Vigna unguiculata L. Walp.).
+multi-objective zinc and iron agronomic biofortification
+of cowpea (Vigna unguiculata L. Walp.).
 
 The framework integrates predictive modelling,
-bioeconomic analysis, Pareto optimization and
-interactive decision support through R Shiny.
+bioeconomic analysis, Pareto optimization,
+objective-weight sensitivity analysis and interactive
+decision support through R Shiny.
 
 ### 2. Experimental foundation
 
@@ -20,21 +21,28 @@ interactive decision support through R Shiny.
 - Experimental blocks: 4.
 - Factorial arrangement: 3 x 4 x 4.
 - Experimentally tested treatments: 48.
+- Application modes: soil, foliar and soil + foliar.
+
+The decision domain is restricted to experimentally
+represented management alternatives.
 
 ### 3. Scientific data harmonization
 
-Version 2.1 uses a harmonized experimental dataset.
+Version 2.2 incorporates the updated experimental
+dataset used in the companion agronomic study.
+
 Grain yield observations were preserved.
-Grain Zn and Fe concentrations were harmonized
-with the companion agronomic study.
 
-The investigator confirmed the laboratory origin
-of the harmonized mineral concentrations.
-Independent documentary verification remains pending.
+Grain Zn and Fe concentrations were updated across
+all 192 experimental observations relative to V2.1.
 
-Compared with the historical dataset, 58 Zn and
-56 Fe observations differ, exclusively within
-the soil application mode.
+All 192 plot identifiers and all 576 yield, zinc
+and iron measurements matched the consolidated
+experimental source spreadsheet.
+
+This verification establishes computational agreement
+with the supplied source dataset, not independent
+verification of laboratory provenance.
 
 ### 4. Predictive modelling
 
@@ -44,55 +52,64 @@ the soil application mode.
 - Internal evaluation: leave-one-block-out (LOBO).
 - Benchmark: training-block treatment means.
 
-Random Forest configuration:
+The original ANN training and ensemble-generation
+procedures have not been fully reconstructed.
 
-- Number of trees: 1000.
-- mtry: 2.
-- Minimum node size: 5.
-- Random seed: 123.
+### 5. Model evaluation
 
-### 5. Predictive performance
-
-#### Plot-level evaluation
+#### Plot-level LOBO
 
 | Outcome | Model | R2 | RMSE | MAE |
 |---|---|---:|---:|---:|
-| Grain yield | ANN | 0.990 | 14.13 | 11.64 |
-| Grain yield | Benchmark | 0.991 | 13.18 | 11.36 |
-| Grain Zn | RF | 0.257 | 22.78 | 17.97 |
-| Grain Zn | Benchmark | 0.184 | 23.86 | 18.60 |
-| Grain Fe | RF | 0.189 | 24.21 | 18.64 |
-| Grain Fe | Benchmark | 0.099 | 25.52 | 19.76 |
+| Grain yield | ANN | 0.9900 | 14.1301 | 11.6351 |
+| Grain yield | Benchmark | 0.9913 | 13.1844 | 11.3601 |
+| Grain Zn | RF | 0.8699 | 4.9148 | 3.9573 |
+| Grain Zn | Benchmark | 0.8520 | 5.2418 | 4.2367 |
+| Grain Fe | RF | 0.6991 | 6.5428 | 5.1101 |
+| Grain Fe | Benchmark | 0.6636 | 6.9179 | 5.3658 |
 
-#### Treatment-level recovery
+#### Aggregated LOBO
 
 | Outcome | Model | R2 | RMSE | MAE |
 |---|---|---:|---:|---:|
-| Grain yield | ANN | 0.999 | 4.60 | 3.28 |
-| Grain Zn | RF | 0.968 | 3.50 | 2.94 |
-| Grain Fe | RF | 0.976 | 2.92 | 2.19 |
+| Grain yield | ANN | 0.9989 | 4.5967 | 3.2832 |
+| Grain Zn | RF | 0.9958 | 0.8468 | 0.7016 |
+| Grain Fe | RF | 0.9883 | 1.1617 | 0.9913 |
+
+#### Final model agreement
+
+| Outcome | Model | R2 | RMSE | MAE |
+|---|---|---:|---:|---:|
+| Grain yield | ANN | 0.9990 | 4.4588 | 2.9285 |
+| Grain Zn | RF | 0.9972 | 0.6908 | 0.5758 |
+| Grain Fe | RF | 0.9923 | 0.9447 | 0.7937 |
 
 Yield errors are expressed in kg/ha and mineral
 concentration errors in mg/kg.
 
-Treatment-level recovery is based on aggregated
-out-of-fold predictions and is not external validation.
+Aggregated LOBO describes treatment-level recovery
+from out-of-fold predictions.
+
+Final model agreement is not independent predictive
+validation. No external validation has been established.
 
 ### 6. Economic accounting
 
-Two economic accounting models are implemented:
+Two economic accounting regimes are implemented:
 
 - Reference: historical nominal-rate accounting.
 - Cumulative: accounting for reported application
   frequencies of one, two and three applications
   for soil, foliar and combined modes, respectively.
 
-Cumulative accounting is conditional on the reported
-application frequencies. Documentary verification
-of these frequencies remains pending.
+Cumulative accounting remains conditional on the
+reported application frequencies.
 
-The framework evaluates unfavorable, baseline
-and favorable economic scenarios.
+| Scenario | Grain price (USD/kg) | Cost multiplier |
+|---|---:|---:|
+| Unfavorable | 0.56 | 1.20 |
+| Baseline | 0.70 | 1.00 |
+| Favorable | 0.84 | 0.80 |
 
 Users can modify grain prices, fertilizer prices
 and production/application costs.
@@ -106,83 +123,145 @@ Four objectives are jointly maximized:
 - Grain iron concentration.
 - Net profit.
 
-Balanced compromises use equal-weight normalized
-Euclidean distance to the ideal solution.
+The framework uses scenario-specific min-max
+normalization and weighted Euclidean distance
+to the ideal solution.
 
-| Scenario | Reference Pareto | Cumulative Pareto |
+Equal weights of 25% define the default
+balanced compromise.
+
+#### Pareto-efficient alternatives
+
+| Scenario | Reference | Cumulative |
 |---|---:|---:|
-| Unfavorable | 19 | 25 |
-| Baseline | 17 | 22 |
-| Favorable | 16 | 20 |
+| Unfavorable | 2 | 9 |
+| Baseline | 1 | 6 |
+| Favorable | 1 | 4 |
 
-The decision domain is restricted to the 48
-experimentally tested management alternatives.
+Global rankings cover all 48 treatments.
+Pareto rankings cover only non-dominated treatments.
 
-### 8. Interactive Shiny application
+#### Baseline balanced compromise
 
-Version 2.1 integrates:
+| Indicator | Reference | Cumulative |
+|---|---:|---:|
+| Application mode | Soil + Foliar | Soil + Foliar |
+| Zn rate | 15 | 15 |
+| Fe rate | 15 | 15 |
+| Predicted yield (kg/ha) | 2029.97 | 2029.97 |
+| Predicted grain Zn (mg/kg) | 83.35 | 83.35 |
+| Predicted grain Fe (mg/kg) | 118.42 | 118.42 |
+| Net profit (USD/ha) | 982.35 | 787.35 |
+| Distance to ideal | 0.000000 | 0.107688 |
 
-- Five decision objectives.
+These results are conditional on the experimental
+domain, accounting assumptions and objective weights.
+
+### 8. Objective-weight robustness
+
+Version 2.2 introduces systematic objective-weight
+sensitivity analysis and interactive preferences.
+
+| Indicator | Result |
+|---|---:|
+| Weight profiles | 1771 |
+| Economic contexts | 6 |
+| Weight-context combinations | 10626 |
+| SF15/15 selections | 9687 |
+| Alternative selections | 939 |
+| Distinct selected treatments | 7 |
+| Overall robustness | 91.16% |
+| Interior-weight robustness | 93.02% |
+
+#### Context-specific robustness of SF15/15
+
+| Scenario | Reference (%) | Cumulative (%) |
+|---|---:|---:|
+| Unfavorable | 99.94 | 63.24 |
+| Baseline | 100.00 | 84.98 |
+| Favorable | 100.00 | 98.81 |
+
+These frequencies describe selections across a
+discrete objective-weight grid.
+
+They must not be interpreted as adoption probabilities,
+statistical confidence levels or guarantees of
+performance in untested environments.
+
+### 9. Interactive Shiny application
+
+The application integrates:
+
+- Two economic accounting regimes.
 - Three economic scenarios.
-- Two economic accounting models.
-- Dynamic economic sensitivity analysis.
 - Four-objective Pareto optimization.
-- Six strategic experimental treatments.
-- Benchmark performance metrics.
+- Five strategic experimental treatments.
+- Interactive objective-weight preferences.
+- Dynamic economic sensitivity analysis.
 - Experimental uncertainty.
+- Model reliability assessment.
 - Descriptive environmental comparisons.
 
 Environmental inputs are not predictive model inputs.
-Experimental confidence intervals are not
-individual prediction intervals.
 
-### 9. Application files
+Experimental confidence intervals are not individual
+model prediction intervals.
+
+### 10. Application files
 
 | File | Description |
 |---|---|
 | app.R | Interactive Shiny application |
 | scientific_engine.R | Harmonized scientific engine |
-| ML_framework_V2.1_HARMONIZADO.rds | Scientific objects |
+| weight_engine.R | Objective-weight decision engine |
+| ML_framework_V2.2_HARMONIZADO.rds | Scientific framework |
+| Weight_Robustness_V2.2.rds | Archived weight robustness results |
 | manifest.json | Deployment dependencies |
 | www/style.css | Application styling |
 | www/cowpea_field_banner.jpg | Application banner |
 
-### 10. Local execution
+### 11. Local execution
 
-Required R packages include shiny, dplyr, ggplot2,
+The validated local environment uses R 4.5.0.
+
+Principal packages include shiny, dplyr, ggplot2,
 ranger and nnet.
 
-The deployment manifest records package dependencies.
+The deployment manifest records 53 package dependencies.
 
-From the repository root, execute:
+From the repository root, execute the following R command:
 
-```r
-shiny::runApp('.')
-```
+    shiny::runApp(".")
 
-### 11. Historical archive
+### 12. Historical documentation
 
-The historical V1.5 release is preserved under
-the Git tag `v1.5-legacy`.
+Previous framework versions and reproducibility
+materials are preserved for scientific traceability.
 
-The original RData workspace and historical
-reproducibility materials are retained for traceability.
+The November 2026 reproducibility documentation
+describes an earlier analytical framework and
+must not be interpreted as validation of V2.2.
 
 See [historical documentation](reproducibility/README.md).
 
-Version 2.1 does not require the legacy RData workspace.
+The V2.2 application does not require the legacy
+RData workspace or the V2.1 framework.
 
-### 12. Reproducibility and scientific limitations
+### 13. Reproducibility and scientific limitations
 
 - One experimental location, season and genotype.
 - No independent external validation.
-- Limited plot-level mineral prediction performance.
+- Independent documentary verification of mineral
+  concentration provenance remains pending.
 - Exact ANN retraining has not been established.
 - Archived ANN predictions are preserved.
 - Full end-to-end model reconstruction is not established.
-- Economic results depend on assumed prices and costs.
-- Mineral data provenance is investigator-confirmed;
-  independent documentary verification remains pending.
+- Final model agreement is not independent validation.
+- Economic results depend on prices and cost assumptions.
+- Cumulative accounting depends on reported application
+  frequencies.
+- Weight robustness depends on the discrete weight grid.
+- Recommendations are restricted to tested treatments.
 
 This framework is an experimental research prototype,
 not an operational fertilizer prescription tool.
@@ -190,13 +269,16 @@ not an operational fertilizer prescription tool.
 Independent multi-environment validation is required
 before broader agronomic deployment.
 
-### 13. Version status
+### 14. Version status
 
-Version 2.1 has been consolidated and tested locally.
-Public deployment verification is pending.
+Version 2.2 has been scientifically harmonized,
+computationally audited and tested locally.
+
+Public application deployment and remote execution
+verification remain pending.
 
 ---
 
 Cowpea Zn-Fe Decision Support Framework
 
-Version 2.1 | December 2026
+Version 2.2 | December 2026
