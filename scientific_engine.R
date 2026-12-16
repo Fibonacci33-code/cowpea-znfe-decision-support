@@ -2,11 +2,11 @@
 
 # ============================================================
 # COWPEA Zn-Fe DECISION SUPPORT FRAMEWORK
-# Scientific integration layer - Prototype V2.2
+# Scientific integration layer - Prototype V2.3
 # ============================================================
 
 scientific_engine <- readRDS(
-  "ML_framework_V2.2_HARMONIZADO.rds"
+  "ML_framework_V2.3_HARMONIZADO.rds"
 )
 
 scientific_config <- scientific_engine$configuracao
@@ -172,7 +172,7 @@ build_compatible_economics <- function(
 
   frequency <- if (accounting == "Cumulative") {
 
-    result$Number_of_Applications
+    unname(scientific_config$cumulative_multiplier[as.character(result$AppMode)])
 
   } else {
 
@@ -195,7 +195,7 @@ build_compatible_economics <- function(
     multiplier
 
   calculated_cost <-
-    scientific_config$baseline_cost +
+    scientific_config$baseline_cost * multiplier +
     result$Application_Cost_Scenario +
     result$Zn_Cost_Scenario +
     result$Fe_Cost_Scenario

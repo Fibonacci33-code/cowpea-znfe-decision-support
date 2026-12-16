@@ -1814,25 +1814,40 @@
   },
   "files": {
     "app.R": {
-      "checksum": "2ea06f76eddbfd12a8e25705ac4a4052"
+      "checksum": "8f4df864c44d9f669d3db751c9d831c1"
     },
-    "ML_framework_V2.2_HARMONIZADO.rds": {
-      "checksum": "2c0c0e8a69b2398a6215c4cfdf703294"
+    "ML_framework_V2.3_HARMONIZADO.rds": {
+      "checksum": "d859d3e7d1aadc152d7dc27605ed7a40"
+    },
+    "README.md": {
+      "checksum": "5c56d1789b4fcf8f4ad1a327e1557442"
+    },
+    "scientific_data/Cowpea_IV_Economic_Results_FINAL.rds": {
+      "checksum": "3d0208ed8922fabd16000553faad5e4e"
+    },
+    "scientific_data/Cowpea_IV_Pareto_Results_FINAL.rds": {
+      "checksum": "c562cb3a33f37dde57ed09ae09f3a621"
+    },
+    "scientific_data/Cowpea_IV_Publication_Tables_MASTER_FINAL.rds": {
+      "checksum": "9632315cf4d71d01f8899574c2506cfb"
+    },
+    "scientific_data/Cowpea_IV_Sensitivity_Robustness_FINAL.rds": {
+      "checksum": "6799ac923996d9b35f4ce86bb5cff185"
     },
     "scientific_engine.R": {
-      "checksum": "56601c450e8570ff16087fc0c608f7b5"
+      "checksum": "59f6e6be0ce1fadbc18b3e5492f1c578"
     },
     "weight_engine.R": {
-      "checksum": "80c2071a248c20bb77b90ef9b327f9ee"
+      "checksum": "6006e48c0472c51982738310546a020c"
     },
-    "Weight_Robustness_V2.2.rds": {
-      "checksum": "c7f6404bb848e49162f40b413657f6b3"
+    "Weight_Robustness_V2.3.rds": {
+      "checksum": "45c1252f734851f95d90260d9b9cfcce"
     },
     "www/cowpea_field_banner.jpg": {
       "checksum": "89d1d5ad5c2092348e5a4dd8b04b54e0"
     },
     "www/style.css": {
-      "checksum": "3085494308510f63c11c8df545fbe6f6"
+      "checksum": "eaccaa380f94efc9bc694b9b376407d0"
     }
   },
   "users": null

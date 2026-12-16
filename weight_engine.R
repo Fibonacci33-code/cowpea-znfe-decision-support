@@ -1,10 +1,10 @@
-# Cowpea Zn-Fe DSS V2.2
+# Cowpea Zn-Fe DSS V2.3
 # Multi-objective weight sensitivity engine
 
-weight_robustness <- readRDS("Weight_Robustness_V2.2.rds")
+weight_robustness <- readRDS("Weight_Robustness_V2.3.rds")
 
 stopifnot(
-  weight_robustness$Version == "2.2",
+  weight_robustness$Version == "2.3",
   nrow(weight_robustness$All_Selections) == 10626,
   nrow(weight_robustness$Context_Robustness) == 6
 )

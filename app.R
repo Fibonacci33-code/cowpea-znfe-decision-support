@@ -1,6 +1,6 @@
 # ============================================================
 # COWPEA Zn-Fe DECISION SUPPORT FRAMEWORK
-# Experimental Prototype V2.2
+# Experimental Prototype V2.3
 # ============================================================
 
 library(shiny)
@@ -10,12 +10,12 @@ library(ranger)
 library(nnet)
 
 # ------------------------------------------------------------
-# 1. LOAD HARMONIZED ANALYTICAL ENGINE V2.2
+# 1. LOAD HARMONIZED ANALYTICAL ENGINE V2.3
 # ------------------------------------------------------------
 
 
 # ============================================================
-# HARMONIZED SCIENTIFIC ENGINE - V2.2
+# HARMONIZED SCIENTIFIC ENGINE - V2.3
 # Transitional integration: not ready for deployment
 # ============================================================
 source("scientific_engine.R", local = TRUE)
@@ -179,7 +179,7 @@ if (!exists("dados_decisao")) {
   } else {
 
     stop(
-      "Required experimental data objects were not found in the harmonized analytical framework V2.2."
+      "Required experimental data objects were not found in the harmonized analytical framework V2.3."
     )
   }
 }
@@ -416,7 +416,7 @@ calculate_local_economics <- function(
   ) {
 
     unname(
-      scientific_config$application_frequency[
+      scientific_config$cumulative_multiplier[
         as.character(result$AppMode)
       ]
     )
@@ -453,7 +453,7 @@ calculate_local_economics <- function(
     cost_multiplier
 
   result$Total_Cost_Scenario <-
-    baseline_cost_local +
+    baseline_cost_local * cost_multiplier +
     result$Application_Cost_Scenario +
     result$Zn_Cost_Scenario +
     result$Fe_Cost_Scenario
@@ -611,6 +611,31 @@ calculate_local_economics <- function(
 
   result$Scenario_Rank <-
     result$Scenario_Global_Rank
+
+  result$Scenario_Balanced <- FALSE
+  result$Scenario_Maximum_Profit <- FALSE
+
+  for (scenario in unique(result$Scenario)) {
+
+    idx <- which(result$Scenario == scenario)
+
+    efficient_idx <- idx[
+      result$Scenario_Pareto[idx]
+    ]
+
+    best_balanced <- efficient_idx[
+      which.min(
+        result$Scenario_Pareto_Rank[efficient_idx]
+      )
+    ]
+
+    best_profit <- idx[
+      which.max(result$Scenario_Net_Profit[idx])
+    ]
+
+    result$Scenario_Balanced[best_balanced] <- TRUE
+    result$Scenario_Maximum_Profit[best_profit] <- TRUE
+  }
 
 
   result
@@ -995,8 +1020,10 @@ ui <- fluidPage(
       helpText(
         paste(
           "Reference accounting preserves the historical economic assumptions.",
-          "Cumulative accounting is a conditional sensitivity analysis",
-          "based on the reported application frequencies."
+          "Cumulative accounting reflects the total fertilizer quantities",
+          "supplied under the experimental application schedule,",
+          "using quantity multipliers of 1, 1 and 2 for soil,",
+          "foliar and combined application, respectively."
         )
       ),
 
@@ -1324,7 +1351,7 @@ ui <- fluidPage(
 
             p(
               class = "home-footer-note",
-              "Cowpea Zn–Fe Decision Support Framework | Experimental Prototype V2.2"
+              "Cowpea Zn–Fe Decision Support Framework | Experimental Prototype V2.3"
             )
           )
         ),
@@ -1455,13 +1482,12 @@ ui <- fluidPage(
             h4("Strategic treatment selection"),
             p(
               paste(
-                "Five treatments represent distinct decision-making priorities:",
-                "maximum predicted grain yield and reference net profit;",
-                "maximum grain Zn concentration;",
-                "maximum grain Fe concentration;",
-                "the reference balanced compromise;",
-                "the cumulative balanced compromise;",
-                "and maximum cumulative net profit.",
+                "Five strategic treatments represent complementary management alternatives:",
+                "SF-15-15, the biological optimum and balanced compromise;",
+                "F-15-15, the maximum cumulative baseline profit treatment;",
+                "S-15-15, the soil-only comparator;",
+                "SF-15-5, the lower-Fe Pareto-efficient alternative under cumulative baseline accounting;",
+                "and S-15-5, the lower-Fe soil-only comparator.",
                 "These five treatments are derived from the harmonized scientific framework.",
                 "Their economic performance is recalculated using the user-specified prices and costs; ",
                 "their Pareto status may change under alternative economic assumptions."
@@ -1663,6 +1689,22 @@ ui <- fluidPage(
               "ABOUT THE RESEARCH FRAMEWORK"
             ),
             h2("About the Cowpea Zn–Fe Decision Support Framework"),
+            h3("Experimental fertilization protocol"),
+            p("The framework evaluates 48 Zn-Fe treatment combinations from a randomized complete block experiment with four blocks and 192 experimental plots."),
+            p("Nominal fertilizer rates refer to commercial fertilizer products. Zinc sulphate monohydrate contains 35% elemental Zn, and Fe-EDTA contains 13% elemental Fe."),
+            tags$ul(
+              tags$li("Soil application (S): the full nominal rate is applied at sowing."),
+              tags$li("Foliar application (F): the nominal rate is divided equally between 40 and 45 days after planting (DAP)."),
+              tags$li("Combined soil and foliar application (SF): the full nominal rate is applied at sowing, followed by two foliar applications, each supplying half of the nominal rate.")
+            ),
+            p("The numbers of application events are 1, 2 and 3 for S, F and SF, respectively. The cumulative fertilizer quantity multipliers are 1, 1 and 2, respectively."),
+            p("Reference accounting charges the nominal fertilizer quantity once. Cumulative accounting charges the total fertilizer quantity supplied over the experimental application schedule."),
+            p("Economic sensitivity scenarios apply the cost multiplier to total production cost, including common production costs, fertilizer costs and application costs."),
+            h3("Decision robustness"),
+            p("Decision robustness is evaluated across 1,771 objective-weight configurations and six economic contexts, comprising 10,626 weight-context decisions and 510,048 candidate-treatment evaluations."),
+            p("Selection frequencies describe robustness within the evaluated experimental treatment domain and economic assumptions. They are not probabilities of adoption or field success."),
+            p("The framework is an experimental research prototype and has not undergone external field validation."),
+            tags$hr(),
             p(
               paste(
                 "An experimental decision-support framework integrating",
@@ -1817,7 +1859,7 @@ ui <- fluidPage(
 
             p(
               class = "home-footer-note",
-              "Cowpea Zn–Fe Decision Support Framework | Experimental Prototype V2.2"
+              "Cowpea Zn–Fe Decision Support Framework | Experimental Prototype V2.3"
             )
           )
         )
@@ -2657,13 +2699,14 @@ server <- function(input, output, session) {
 
             paste(
 
-              "A conditional sensitivity analysis accounts for",
-
-              "reported application frequencies: one for soil,",
-
-              "two for foliar and three for combined application.",
-
-              "Mode-specific application costs are retained."
+              "Cumulative accounting reflects total fertilizer quantities",
+              "supplied under the experimental application schedule.",
+              "The numbers of application events are 1, 2 and 3",
+              "for soil, foliar and combined application, respectively.",
+              "The cumulative fertilizer quantity multipliers are 1, 1 and 2.",
+              "Foliar doses are divided equally between 40 and 45 DAP.",
+              "Mode-specific application costs are retained.",
+              "Economic scenario cost multipliers apply to total production costs."
             )
           ),
 
@@ -2675,9 +2718,9 @@ server <- function(input, output, session) {
 
               "represent different economic assumptions.",
 
-              "The cumulative quantities below are conditional",
+              "The cumulative quantities follow the field application protocol:",
 
-              "estimates, not independently verified field records."
+              "one nominal dose for soil or foliar application, and two nominal doses for combined soil and foliar application. The foliar dose is split equally between 40 and 45 DAP."
             )
           ),
 
@@ -2685,7 +2728,7 @@ server <- function(input, output, session) {
 
             frequency <- unname(
 
-              scientific_config$application_frequency[
+              scientific_config$cumulative_multiplier[
 
                 as.character(rec$Application_Mode)
               ]
